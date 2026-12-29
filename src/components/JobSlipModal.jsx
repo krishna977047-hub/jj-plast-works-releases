@@ -25,6 +25,7 @@ export default function JobSlipModal({ job, shopProfile, onClose }) {
 
         <div className="print-sheet bg-white text-slate-900 rounded-2xl border-2 border-yellow-400 p-6 space-y-4">
           <div className="border-b-2 border-slate-900 pb-3 text-center">
+            <img src="./logo.png" alt="Logo" className="w-12 h-12 mx-auto mb-1.5 rounded-xl bg-white p-1 border border-yellow-400 object-contain" />
             <h1 className="text-xl font-black tracking-wide">{shopProfile.name}</h1>
             <p className="text-[11px] text-slate-600">{shopProfile.tagline}</p>
             <p className="text-[10px] text-slate-500 mt-1">Mob: {shopProfile.phone}</p>

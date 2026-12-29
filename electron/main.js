@@ -98,6 +98,7 @@ function createWindow() {
     minHeight: 680,
     backgroundColor: '#090B10',
     title: 'JJ Plast Works — ID Card & PVC ERP',
+    icon: path.join(__dirname, '../build/icon.ico'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),

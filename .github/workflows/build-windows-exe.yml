@@ -27,6 +27,7 @@ jobs:
       - name: Build Vite frontend & Windows NSIS Installer
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_IDENTITY_AUTO_DISCOVERY: false
         run: |
           if ("${{ github.ref_type }}" -eq "tag") {
             npm run electron:publish

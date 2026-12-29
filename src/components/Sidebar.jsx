@@ -22,8 +22,8 @@ export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStock
       <div>
         <div className="p-5 border-b border-slate-800/80">
           <div className="flex items-center gap-3 mb-2">
-            <div className="w-11 h-11 rounded-xl bg-yellow-400/15 border border-yellow-400/40 flex items-center justify-center text-yellow-400 shrink-0">
-              <IdCard className="w-6 h-6" />
+            <div className="w-11 h-11 rounded-xl bg-white p-1 border-2 border-yellow-400/80 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
+              <img src="./logo.png" alt="JJ Plast Works Logo" className="w-full h-full object-contain" />
             </div>
             <div className="min-w-0">
               <h1 className="text-base font-extrabold tracking-wide text-yellow-400 leading-tight truncate">{shopProfile.name}</h1>

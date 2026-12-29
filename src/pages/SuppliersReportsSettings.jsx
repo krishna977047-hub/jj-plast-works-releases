@@ -245,7 +245,7 @@ export function SettingsBackup({ shopProfile, onUpdateProfile, fullState, onRest
         <div className="bg-[#141923] border border-yellow-400/30 rounded-2xl p-6 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-yellow-400">App Version &amp; Auto-Update</h2>
-            <span className="text-xs font-mono font-bold bg-yellow-400/15 text-yellow-300 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.2.0'}</span>
+            <span className="text-xs font-mono font-bold bg-yellow-400/15 text-yellow-300 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.3.0'}</span>
           </div>
           <p className="text-xs text-slate-400">
             GitHub Releases auto-updater ready hai. Future updates ke liye <span className="font-mono text-slate-300">package.json</span> me apna GitHub username daal kar naya tag push karein.

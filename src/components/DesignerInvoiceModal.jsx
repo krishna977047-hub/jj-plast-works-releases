@@ -51,12 +51,15 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose }) {
 
         <div className="print-sheet bg-white text-slate-900 rounded-2xl overflow-hidden shadow-2xl border-2 border-yellow-400">
           <div className="bg-[#0D1017] text-white p-6 flex flex-wrap justify-between items-start gap-4 border-b-4 border-yellow-400">
-            <div>
-              <h1 className="text-2xl font-black tracking-wide text-yellow-400">{shopProfile.name}</h1>
+            <div className="flex items-start gap-3.5">
+              <img src="./logo.png" alt="Logo" className="w-14 h-14 rounded-xl bg-white p-1 border-2 border-yellow-400 object-contain shrink-0" />
+              <div>
+                <h1 className="text-2xl font-black tracking-wide text-yellow-400">{shopProfile.name}</h1>
               <p className="text-xs text-slate-300 font-medium mt-0.5">{shopProfile.tagline}</p>
               <p className="text-[11px] text-slate-400 mt-2 max-w-sm">{shopProfile.address}</p>
               <p className="text-[11px] text-slate-300 mt-1">Mob: <span className="text-yellow-300 font-semibold">{shopProfile.phone}</span> • Email: {shopProfile.email}</p>
-              {bill.gstEnabled && shopProfile.gstin && <p className="text-[10px] text-slate-400 mt-0.5">GSTIN: {shopProfile.gstin}</p>}
+                {bill.gstEnabled && shopProfile.gstin && <p className="text-[10px] text-slate-400 mt-0.5">GSTIN: {shopProfile.gstin}</p>}
+              </div>
             </div>
             <div className="text-right">
               <span className="inline-block px-3 py-1 rounded-full bg-yellow-400 text-black text-[11px] font-black tracking-wider">
