@@ -1,5 +1,8 @@
-import React, { useState } from 'react';
-import { Search, Plus, Trash2, Sparkles, PauseCircle, RotateCcw, PlusCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  Search, Plus, Trash2, Sparkles, PauseCircle, RotateCcw, PlusCircle,
+  User, Phone, MessageCircle, Mail, Calendar,
+} from 'lucide-react';
 import { formatINR } from '../utils/format';
 
 const CATEGORIES = ['All', 'Blank PVC Cards', 'Lanyards', 'Card Holders', 'PVC Badges', 'Diary Covers', 'Raw Material', 'Services'];
@@ -12,13 +15,31 @@ export default function POSBilling({ shopProfile, items, customers, onSaveInvoic
   const [gstRate, setGstRate] = useState(shopProfile.defaultGstRate ?? 18);
   const [billDate, setBillDate] = useState(new Date().toISOString().slice(0, 10));
   const [selectedCustomerId, setSelectedCustomerId] = useState(customers[0]?.id || 'WALKIN');
-  const [walkInName, setWalkInName] = useState('Walk-in Customer');
-  const [walkInPhone, setWalkInPhone] = useState('');
-  const [walkInEmail, setWalkInEmail] = useState('');
+  const [partyName, setPartyName] = useState(customers[0]?.name || 'Walk-in Customer');
+  const [partyPhone, setPartyPhone] = useState(customers[0]?.phone || '');
+  const [partyWhatsapp, setPartyWhatsapp] = useState(customers[0]?.whatsapp || customers[0]?.phone || '');
+  const [partyEmail, setPartyEmail] = useState(customers[0]?.email || '');
   const [paymentMode, setPaymentMode] = useState('Cash');
   const [discount, setDiscount] = useState(0);
   const [cart, setCart] = useState([]);
   const [heldCart, setHeldCart] = useState(null);
+
+  useEffect(() => {
+    if (selectedCustomerId === 'WALKIN') {
+      setPartyName('Walk-in Customer');
+      setPartyPhone('');
+      setPartyWhatsapp('');
+      setPartyEmail('');
+    } else {
+      const c = customers.find((x) => x.id === selectedCustomerId);
+      if (c) {
+        setPartyName(c.name || '');
+        setPartyPhone(c.phone || '');
+        setPartyWhatsapp(c.whatsapp || c.phone || '');
+        setPartyEmail(c.email || '');
+      }
+    }
+  }, [selectedCustomerId, customers]);
 
   const filteredItems = items.filter((item) => {
     const matchCat = category === 'All' || item.category === category;
@@ -53,9 +74,6 @@ export default function POSBilling({ shopProfile, items, customers, onSaveInvoic
   const grandTotal = taxable + gstAmount;
 
   const activeCustomer = customers.find((c) => c.id === selectedCustomerId);
-  const customerName = activeCustomer ? activeCustomer.name : walkInName || 'Walk-in Customer';
-  const customerPhone = activeCustomer ? activeCustomer.phone : walkInPhone;
-  const customerEmail = activeCustomer ? (activeCustomer.email || '') : walkInEmail;
 
   const handleGenerateDesignerBill = () => {
     if (cart.length === 0) return alert('Pehle kam se kam 1 item cart me add karein!');
@@ -63,9 +81,10 @@ export default function POSBilling({ shopProfile, items, customers, onSaveInvoic
       id: `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
       date: billDate,
       customerId: activeCustomer ? activeCustomer.id : null,
-      customerName,
-      customerPhone,
-      customerEmail,
+      customerName: partyName.trim() || 'Walk-in Customer',
+      customerPhone: partyPhone.trim(),
+      customerWhatsapp: partyWhatsapp.trim() || partyPhone.trim(),
+      customerEmail: partyEmail.trim(),
       rateMode,
       gstEnabled,
       gstRate: Number(gstRate || 0),
@@ -131,28 +150,51 @@ export default function POSBilling({ shopProfile, items, customers, onSaveInvoic
       </div>
 
       <div className="no-print xl:col-span-6 bg-[#141923] border border-slate-800 rounded-2xl p-5 flex flex-col justify-between">
-        <div className="space-y-4">
+        <div className="space-y-3.5">
+          {/* Party Selector + Bill Date */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <div className="sm:col-span-2">
-              <label className="text-[11px] font-semibold text-slate-400">Party / School</label>
+              <label className="text-[11px] font-semibold text-slate-400 flex items-center gap-1"><User className="w-3 h-3 text-yellow-400" /> Party / School</label>
               <select value={selectedCustomerId} onChange={(e) => setSelectedCustomerId(e.target.value)} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white mt-1">
                 <option value="WALKIN">Walk-in / Cash Customer</option>
                 {customers.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.type})</option>)}
               </select>
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-slate-400">Bill Date</label>
+              <label className="text-[11px] font-semibold text-slate-400 flex items-center gap-1"><Calendar className="w-3 h-3 text-yellow-400" /> Bill Date</label>
               <input type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-white mt-1" />
             </div>
           </div>
 
-          {selectedCustomerId === 'WALKIN' && (
-            <div className="grid grid-cols-3 gap-2">
-              <input value={walkInName} onChange={(e) => setWalkInName(e.target.value)} placeholder="Customer Name" className="bg-[#0D1017] border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-white" />
-              <input value={walkInPhone} onChange={(e) => setWalkInPhone(e.target.value)} placeholder="WhatsApp Phone" className="bg-[#0D1017] border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-white" />
-              <input value={walkInEmail} onChange={(e) => setWalkInEmail(e.target.value)} placeholder="Email (Optional)" className="bg-[#0D1017] border border-slate-800 rounded-xl px-2.5 py-2 text-xs text-white" />
+          {/* Party Contact Box (Always Editable for Bill — Name, Mobile, WhatsApp, Email with Icons!) */}
+          <div className="bg-[#0D1017] border border-slate-800/90 rounded-xl p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-yellow-400/90">Bill Party Contact Details</span>
+              {partyPhone && partyWhatsapp !== partyPhone && (
+                <button type="button" onClick={() => setPartyWhatsapp(partyPhone)} className="text-[10px] text-emerald-400 hover:underline font-semibold">
+                  WhatsApp = Mobile
+                </button>
+              )}
             </div>
-          )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="relative">
+                <User className="w-3.5 h-3.5 text-yellow-400 absolute left-2.5 top-2.5" />
+                <input value={partyName} onChange={(e) => setPartyName(e.target.value)} placeholder="Party / Customer Name" className="w-full bg-[#141923] border border-slate-800 focus:border-yellow-400 rounded-lg pl-8 pr-2.5 py-2 text-xs text-white outline-none" />
+              </div>
+              <div className="relative">
+                <Phone className="w-3.5 h-3.5 text-sky-400 absolute left-2.5 top-2.5" />
+                <input value={partyPhone} onChange={(e) => { const v = e.target.value; setPartyPhone(v); if (!partyWhatsapp || partyWhatsapp === partyPhone) setPartyWhatsapp(v); }} placeholder="Mobile Number" className="w-full bg-[#141923] border border-slate-800 focus:border-sky-400 rounded-lg pl-8 pr-2.5 py-2 text-xs text-white outline-none" />
+              </div>
+              <div className="relative">
+                <MessageCircle className="w-3.5 h-3.5 text-emerald-400 absolute left-2.5 top-2.5" />
+                <input value={partyWhatsapp} onChange={(e) => setPartyWhatsapp(e.target.value)} placeholder="WhatsApp Number" className="w-full bg-[#141923] border border-slate-800 focus:border-emerald-400 rounded-lg pl-8 pr-2.5 py-2 text-xs text-white outline-none" />
+              </div>
+              <div className="relative">
+                <Mail className="w-3.5 h-3.5 text-amber-400 absolute left-2.5 top-2.5" />
+                <input type="email" value={partyEmail} onChange={(e) => setPartyEmail(e.target.value)} placeholder="Email Address" className="w-full bg-[#141923] border border-slate-800 focus:border-amber-400 rounded-lg pl-8 pr-2.5 py-2 text-xs text-white outline-none" />
+              </div>
+            </div>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="bg-[#0D1017] border border-slate-800 rounded-xl p-1 flex">
@@ -174,9 +216,9 @@ export default function POSBilling({ shopProfile, items, customers, onSaveInvoic
             </div>
           </div>
 
-          <div className="border-t border-b border-slate-800 py-3 max-h-56 overflow-y-auto space-y-2">
+          <div className="border-t border-b border-slate-800 py-3 max-h-52 overflow-y-auto space-y-2">
             {cart.length === 0 ? (
-              <p className="text-xs text-slate-500 text-center py-8">Items select karein ya "+ Manual Item" dabayein. Naam, Qty aur Rate yahin edit kar sakte hain.</p>
+              <p className="text-xs text-slate-500 text-center py-6">Items select karein ya "+ Manual Item" dabayein. Naam, Qty aur Rate yahin edit kar sakte hain.</p>
             ) : (
               cart.map((c) => (
                 <div key={c.id} className="grid grid-cols-12 items-center gap-2 bg-[#0D1017] p-2.5 rounded-xl border border-slate-800">

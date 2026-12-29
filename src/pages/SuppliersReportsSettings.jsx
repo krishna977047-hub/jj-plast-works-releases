@@ -1,5 +1,8 @@
 import React, { useState } from 'react';
-import { Plus, Download, Upload, ShieldCheck, FileSpreadsheet, Pencil, Trash2, Save, QrCode, RefreshCw } from 'lucide-react';
+import {
+  Plus, Download, Upload, ShieldCheck, FileSpreadsheet, Pencil, Trash2, Save, QrCode, RefreshCw,
+  Building2, Tag, User, Phone, MessageCircle, Mail, MapPin, Clock, FileText,
+} from 'lucide-react';
 import { formatINR, exportToCSV, getDynamicUpiQrUrl } from '../utils/format';
 
 export function SuppliersExpenses({ expenses, onSaveExpense, onDeleteExpense }) {
@@ -111,6 +114,9 @@ export function GSTReports({ invoices, expenses }) {
             BillNo: i.id,
             Date: i.date,
             Customer: i.customerName,
+            Mobile: i.customerPhone || '',
+            WhatsApp: i.customerWhatsapp || '',
+            Email: i.customerEmail || '',
             Type: i.gstEnabled ? `GST ${i.gstRate ?? 18}%` : 'Non-GST',
             Subtotal: i.subtotal,
             Discount: i.discount || 0,
@@ -188,17 +194,48 @@ export function SettingsBackup({ shopProfile, onUpdateProfile, fullState, onRest
     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
       <form onSubmit={handleSaveProfile} className="bg-[#141923] border border-slate-800 rounded-2xl p-6 space-y-3">
         <h2 className="text-base font-bold text-yellow-400 flex items-center gap-2"><ShieldCheck className="w-5 h-5" /> Shop Profile, GST % &amp; UPI QR Code</h2>
-        <input value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} placeholder="Shop Name" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white" />
-        <input value={profile.tagline} onChange={(e) => setProfile({ ...profile, tagline: e.target.value })} placeholder="Tagline" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white" />
-        <div className="grid grid-cols-2 gap-2">
-          <input value={profile.adminName} onChange={(e) => setProfile({ ...profile, adminName: e.target.value })} placeholder="Admin Name" className="bg-[#0D1017] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white" />
-          <input value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} placeholder="Phone" className="bg-[#0D1017] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white" />
+        <div className="relative">
+          <Building2 className="w-3.5 h-3.5 text-yellow-400 absolute left-3 top-2.5" />
+          <input value={profile.name} onChange={(e) => setProfile({ ...profile, name: e.target.value })} placeholder="Shop Name" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white" />
+        </div>
+        <div className="relative">
+          <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+          <input value={profile.tagline} onChange={(e) => setProfile({ ...profile, tagline: e.target.value })} placeholder="Tagline" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white" />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <input value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} placeholder="Email" className="bg-[#0D1017] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white" />
-          <input value={profile.gstin || ''} onChange={(e) => setProfile({ ...profile, gstin: e.target.value })} placeholder="GSTIN" className="bg-[#0D1017] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white font-mono" />
+          <div className="relative">
+            <User className="w-3.5 h-3.5 text-yellow-400 absolute left-3 top-2.5" />
+            <input value={profile.adminName} onChange={(e) => setProfile({ ...profile, adminName: e.target.value })} placeholder="Admin / Owner Name" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white" />
+          </div>
+          <div className="relative">
+            <Phone className="w-3.5 h-3.5 text-sky-400 absolute left-3 top-2.5" />
+            <input value={profile.phone} onChange={(e) => setProfile({ ...profile, phone: e.target.value })} placeholder="Mobile Number" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white" />
+          </div>
         </div>
-        <input value={profile.address} onChange={(e) => setProfile({ ...profile, address: e.target.value })} placeholder="Address" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white" />
+        <div className="grid grid-cols-2 gap-2">
+          <div className="relative">
+            <MessageCircle className="w-3.5 h-3.5 text-emerald-400 absolute left-3 top-2.5" />
+            <input value={profile.whatsapp || ''} onChange={(e) => setProfile({ ...profile, whatsapp: e.target.value })} placeholder="WhatsApp Number" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white" />
+          </div>
+          <div className="relative">
+            <Mail className="w-3.5 h-3.5 text-amber-400 absolute left-3 top-2.5" />
+            <input value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} placeholder="Email Address" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white" />
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div className="relative">
+            <FileText className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <input value={profile.gstin || ''} onChange={(e) => setProfile({ ...profile, gstin: e.target.value })} placeholder="GSTIN" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white font-mono" />
+          </div>
+          <div className="relative">
+            <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <input value={profile.timings || ''} onChange={(e) => setProfile({ ...profile, timings: e.target.value })} placeholder="Shop Timings" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white" />
+          </div>
+        </div>
+        <div className="relative">
+          <MapPin className="w-3.5 h-3.5 text-yellow-400 absolute left-3 top-2.5" />
+          <input value={profile.address} onChange={(e) => setProfile({ ...profile, address: e.target.value })} placeholder="Shop Address" className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white" />
+        </div>
         <div className="flex items-center justify-between bg-[#0D1017] border border-slate-800 rounded-xl px-3 py-2">
           <span className="text-xs text-slate-300 font-semibold">Default GST Rate (%)</span>
           <input type="number" min="0" max="100" value={profile.defaultGstRate ?? 18} onChange={(e) => setProfile({ ...profile, defaultGstRate: e.target.value })} className="w-16 text-center bg-[#141923] border border-yellow-400/50 rounded-lg px-2 py-1 text-xs text-yellow-400 font-bold" />
@@ -245,7 +282,7 @@ export function SettingsBackup({ shopProfile, onUpdateProfile, fullState, onRest
         <div className="bg-[#141923] border border-yellow-400/30 rounded-2xl p-6 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-yellow-400">App Version &amp; Auto-Update</h2>
-            <span className="text-xs font-mono font-bold bg-yellow-400/15 text-yellow-300 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.3.1'}</span>
+            <span className="text-xs font-mono font-bold bg-yellow-400/15 text-yellow-300 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.4.0'}</span>
           </div>
           <p className="text-xs text-slate-400">
             GitHub Releases auto-updater connected hai. Naya update aate hi app khud download karke restart ka popup dikha dega.

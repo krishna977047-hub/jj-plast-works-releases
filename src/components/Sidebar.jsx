@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   LayoutDashboard, ShoppingCart, FileSpreadsheet, Briefcase, Package, BookOpen,
-  Truck, FileBarChart2, Settings, IdCard, ShieldCheck,
+  Truck, FileBarChart2, Settings, IdCard, ShieldCheck, Info, MapPin, Phone, MessageCircle, Mail,
 } from 'lucide-react';
 
 const MENU = [
@@ -14,6 +14,7 @@ const MENU = [
   { id: 'suppliers', label: 'Purchase & Expenses', icon: Truck },
   { id: 'reports', label: 'GST & Tax Reports', icon: FileBarChart2 },
   { id: 'settings', label: 'Settings & UPI QR', icon: Settings },
+  { id: 'about', label: 'About JJ Plast', icon: Info },
 ];
 
 export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStockCount, activeJobsCount, appVersion }) {
@@ -21,19 +22,34 @@ export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStock
     <aside className="no-print w-64 shrink-0 bg-[#0D1017] border-r border-slate-800/80 flex flex-col justify-between min-h-screen select-none">
       <div>
         <div className="p-5 border-b border-slate-800/80">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-11 h-11 rounded-xl bg-white p-1 border-2 border-yellow-400/80 flex items-center justify-center shrink-0 overflow-hidden shadow-sm">
-              <img src="./logo.png" alt="JJ Plast Works Logo" className="w-full h-full object-contain" />
+          <div className="flex items-center gap-3 mb-2.5">
+            <div className="w-11 h-11 rounded-xl bg-yellow-400/15 border border-yellow-400/40 flex items-center justify-center text-yellow-400 shrink-0">
+              <IdCard className="w-6 h-6" />
             </div>
             <div className="min-w-0">
               <h1 className="text-base font-extrabold tracking-wide text-yellow-400 leading-tight truncate">{shopProfile.name}</h1>
               <p className="text-[11px] text-slate-400 truncate">{shopProfile.tagline}</p>
             </div>
           </div>
-          <div className="mt-2 text-[11px] text-slate-400 space-y-0.5 leading-snug">
-            <p className="line-clamp-2">{shopProfile.address}</p>
-            <p className="text-slate-300">Mob: {shopProfile.phone}</p>
-            <p className="text-yellow-400/80 truncate">{shopProfile.email}</p>
+          <div className="mt-2 text-[11px] text-slate-400 space-y-1 leading-snug">
+            <p className="flex items-start gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-yellow-400/80 shrink-0 mt-0.5" />
+              <span className="line-clamp-2">{shopProfile.address}</span>
+            </p>
+            <p className="flex items-center gap-1.5 text-slate-300">
+              <Phone className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+              <span className="truncate">{shopProfile.phone}</span>
+            </p>
+            {shopProfile.whatsapp && shopProfile.whatsapp !== shopProfile.phone && (
+              <p className="flex items-center gap-1.5 text-emerald-400">
+                <MessageCircle className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">{shopProfile.whatsapp}</span>
+              </p>
+            )}
+            <p className="flex items-center gap-1.5 text-yellow-400/80">
+              <Mail className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{shopProfile.email}</span>
+            </p>
           </div>
         </div>
 

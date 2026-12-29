@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
-import { Plus, FileSpreadsheet, Sparkles, Trash2, Pencil, CheckSquare, UserPlus } from 'lucide-react';
+import {
+  Plus, FileSpreadsheet, Sparkles, Trash2, Pencil, CheckSquare, UserPlus,
+  Phone, MessageCircle, Mail, User, MapPin, Tag, X,
+} from 'lucide-react';
 import { formatINR, exportToCSV } from '../utils/format';
+
+const EMPTY_NEW_PARTY = { name: '', phone: '', whatsapp: '', email: '', type: 'Wholesale', city: 'Jabalpur' };
 
 export default function PartyExcelSheet({ shopProfile, customers, items, onAddCustomer, onAddSheetRow, onEditSheetRow, onDeleteSheetRow, onClearSheetAndBill }) {
   const [selectedId, setSelectedId] = useState(customers[0]?.id || '');
   const selected = customers.find((c) => c.id === selectedId) || customers[0];
+
+  const [showNewParty, setShowNewParty] = useState(false);
+  const [partyForm, setPartyForm] = useState(EMPTY_NEW_PARTY);
 
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [itemName, setItemName] = useState('');
@@ -44,14 +52,25 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
     }
   };
 
-  const handleAddParty = () => {
-    const name = prompt('Nayi Party / School ka naam:');
-    if (!name) return;
-    const phone = prompt('WhatsApp Mobile Number:') || '';
-    const email = prompt('Email Address (Optional):') || '';
+  const handleSaveNewParty = (e) => {
+    e.preventDefault();
+    if (!partyForm.name.trim()) return;
     const newId = `CUST-${Date.now()}`;
-    onAddCustomer({ id: newId, name, phone, email, type: 'Wholesale', city: 'Jabalpur', creditLimit: 50000, runningSheet: [], ledger: [] });
+    onAddCustomer({
+      id: newId,
+      name: partyForm.name.trim(),
+      phone: partyForm.phone.trim(),
+      whatsapp: partyForm.whatsapp.trim() || partyForm.phone.trim(),
+      email: partyForm.email.trim(),
+      type: partyForm.type || 'Wholesale',
+      city: partyForm.city.trim() || 'Jabalpur',
+      creditLimit: 50000,
+      runningSheet: [],
+      ledger: [],
+    });
     setSelectedId(newId);
+    setPartyForm(EMPTY_NEW_PARTY);
+    setShowNewParty(false);
   };
 
   const handleAddRow = (e) => {
@@ -88,7 +107,8 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
       date: new Date().toISOString().slice(0, 10),
       customerId: selected.id,
       customerName: selected.name,
-      customerPhone: selected.phone,
+      customerPhone: selected.phone || '',
+      customerWhatsapp: selected.whatsapp || selected.phone || '',
       customerEmail: selected.email || '',
       rateMode: 'Wholesale',
       gstEnabled,
@@ -112,7 +132,7 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
       <div className="lg:col-span-3 bg-[#141923] border border-slate-800 rounded-2xl p-4 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold text-yellow-400">Party Excel Lists</h2>
-          <button onClick={handleAddParty} className="px-2 py-1 rounded-lg bg-yellow-400 text-black text-[11px] font-extrabold flex items-center gap-1">
+          <button onClick={() => setShowNewParty(true)} className="px-2 py-1 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-black text-[11px] font-extrabold flex items-center gap-1">
             <UserPlus className="w-3 h-3" /> New
           </button>
         </div>
@@ -127,7 +147,8 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
                 onClick={() => setSelectedId(c.id)}
                 className={`w-full text-left p-3 rounded-xl border transition ${active ? 'bg-yellow-400/15 border-yellow-400' : 'bg-[#0D1017] border-slate-800 hover:border-slate-700'}`}
               >
-                <p className="text-xs font-bold text-white">{c.name}</p>
+                <p className="text-xs font-bold text-white truncate">{c.name}</p>
+                {c.phone && <p className="text-[10px] text-slate-400 inline-flex items-center gap-1 mt-0.5"><Phone className="w-2.5 h-2.5 text-sky-400" /> {c.phone}</p>}
                 <div className="flex justify-between text-[11px] mt-1">
                   <span className="text-slate-400">{rowsCount} items</span>
                   <span className="text-yellow-400 font-bold">{formatINR(totalAmt)}</span>
@@ -142,9 +163,16 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
         <div className="lg:col-span-9 space-y-5">
           <form onSubmit={handleAddRow} className="bg-[#141923] border border-yellow-400/30 rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold text-white">
-                {selected.name} — Party Excel List (Date, Item, Qty, Price &amp; Amount)
-              </h3>
+              <div>
+                <h3 className="text-sm font-extrabold text-white">
+                  {selected.name} — Party Excel List (Date, Item, Qty, Price &amp; Amount)
+                </h3>
+                <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-400 mt-1">
+                  {selected.phone && <span className="inline-flex items-center gap-1"><Phone className="w-3 h-3 text-sky-400" /> {selected.phone}</span>}
+                  {(selected.whatsapp || selected.phone) && <span className="inline-flex items-center gap-1 text-emerald-400"><MessageCircle className="w-3 h-3" /> {selected.whatsapp || selected.phone}</span>}
+                  {selected.email && <span className="inline-flex items-center gap-1 text-amber-300"><Mail className="w-3 h-3" /> {selected.email}</span>}
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => exportToCSV(`${selected.name.replace(/\s+/g, '_')}_List.csv`, sheet.map((r) => ({ Date: r.date, Item: r.item, Unit: r.unit, Qty: r.qty, Price: r.rate, Amount: r.qty * r.rate })))}
@@ -266,6 +294,48 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {showNewParty && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <form onSubmit={handleSaveNewParty} className="bg-[#141923] border border-yellow-400/40 rounded-2xl p-6 w-full max-w-md space-y-3">
+            <div className="flex justify-between items-center">
+              <h3 className="text-base font-bold text-yellow-400">Add New Party / School</h3>
+              <button type="button" onClick={() => setShowNewParty(false)}><X className="w-5 h-5 text-slate-400" /></button>
+            </div>
+            <div className="relative">
+              <User className="w-4 h-4 text-yellow-400 absolute left-3 top-2.5" />
+              <input required placeholder="Party / School Name" value={partyForm.name} onChange={(e) => setPartyForm({ ...partyForm, name: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-sm text-white" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="relative">
+                <Phone className="w-3.5 h-3.5 text-sky-400 absolute left-3 top-2.5" />
+                <input placeholder="Mobile Number" value={partyForm.phone} onChange={(e) => { const v = e.target.value; setPartyForm((f) => ({ ...f, phone: v, whatsapp: !f.whatsapp || f.whatsapp === f.phone ? v : f.whatsapp })); }} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white" />
+              </div>
+              <div className="relative">
+                <MessageCircle className="w-3.5 h-3.5 text-emerald-400 absolute left-3 top-2.5" />
+                <input placeholder="WhatsApp Number" value={partyForm.whatsapp} onChange={(e) => setPartyForm({ ...partyForm, whatsapp: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white" />
+              </div>
+            </div>
+            <div className="relative">
+              <Mail className="w-3.5 h-3.5 text-amber-400 absolute left-3 top-2.5" />
+              <input type="email" placeholder="Email Address (Optional)" value={partyForm.email} onChange={(e) => setPartyForm({ ...partyForm, email: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="relative">
+                <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <select value={partyForm.type} onChange={(e) => setPartyForm({ ...partyForm, type: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2 py-2 text-xs text-white">
+                  <option>Wholesale</option><option>School</option><option>Retail</option><option>Corporate</option>
+                </select>
+              </div>
+              <div className="relative">
+                <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <input placeholder="City / Area" value={partyForm.city} onChange={(e) => setPartyForm({ ...partyForm, city: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white" />
+              </div>
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-sm">Add Party</button>
+          </form>
         </div>
       )}
     </div>

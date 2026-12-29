@@ -9,6 +9,7 @@ import PartyExcelSheet from './pages/PartyExcelSheet';
 import JobOrders from './pages/JobOrders';
 import Inventory from './pages/Inventory';
 import KhataBook from './pages/KhataBook';
+import AboutJJPlast from './pages/AboutJJPlast';
 import { SuppliersExpenses, GSTReports, SettingsBackup } from './pages/SuppliersReportsSettings';
 import { DEFAULT_SHOP_PROFILE, INITIAL_ITEMS, INITIAL_CUSTOMERS, INITIAL_INVOICES, INITIAL_JOB_ORDERS, INITIAL_EXPENSES } from './data/initialData';
 
@@ -25,7 +26,7 @@ export default function App() {
   const [expenses, setExpenses] = useState(INITIAL_EXPENSES);
   const [activeDesignerBill, setActiveDesignerBill] = useState(null);
   const [activeJobSlip, setActiveJobSlip] = useState(null);
-  const [appInfo, setAppInfo] = useState({ version: '3.3.1', isPackaged: false, updaterConfigured: false, dataPath: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.4.0', isPackaged: false, updaterConfigured: false, dataPath: '' });
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -51,7 +52,7 @@ export default function App() {
       if (saved) {
         if (saved.shopProfile) setShopProfile({ ...DEFAULT_SHOP_PROFILE, ...saved.shopProfile });
         if (saved.items) setItems(saved.items);
-        if (saved.customers) setCustomers(saved.customers.map((c) => ({ runningSheet: [], ledger: [], ...c })));
+        if (saved.customers) setCustomers(saved.customers.map((c) => ({ runningSheet: [], ledger: [], whatsapp: c.phone || '', ...c })));
         if (saved.invoices) setInvoices(saved.invoices);
         if (saved.jobOrders) setJobOrders(saved.jobOrders);
         if (saved.expenses) setExpenses(saved.expenses);
@@ -93,23 +94,37 @@ export default function App() {
         .reduce((sum, bi) => sum + Number(bi.qty || 0), 0);
       return soldQty > 0 ? { ...item, stock: Math.max(0, Number(item.stock || 0) - soldQty) } : item;
     }));
-    if (bill.paymentMode === 'Udhaar' && bill.customerId) {
-      setCustomers((prev) => prev.map((c) => c.id === bill.customerId ? {
-        ...c,
-        ledger: [
-          {
-            id: bill.id,
-            date: bill.date,
-            particular: bill.items.map((i) => `${i.name} x${i.qty}`).join(', '),
-            udhaar: bill.grandTotal,
-            jama: 0,
-            status: 'Pending',
-          },
-          ...c.ledger,
-        ],
-      } : c));
+    if (bill.customerId) {
+      setCustomers((prev) => prev.map((c) => {
+        if (c.id !== bill.customerId) return c;
+        const updatedLedger = bill.paymentMode === 'Udhaar'
+          ? [
+              {
+                id: bill.id,
+                date: bill.date,
+                particular: bill.items.map((i) => `${i.name} x${i.qty}`).join(', '),
+                udhaar: bill.grandTotal,
+                jama: 0,
+                status: 'Pending',
+              },
+              ...c.ledger,
+            ]
+          : c.ledger;
+        return {
+          ...c,
+          phone: bill.customerPhone || c.phone,
+          whatsapp: bill.customerWhatsapp || c.whatsapp || c.phone,
+          email: bill.customerEmail || c.email,
+          ledger: updatedLedger,
+        };
+      }));
     }
     setActiveDesignerBill(bill);
+  };
+
+  const handleUpdateBillContact = (billId, contact) => {
+    setInvoices((prev) => prev.map((inv) => inv.id === billId ? { ...inv, ...contact } : inv));
+    setActiveDesignerBill((prev) => prev && prev.id === billId ? { ...prev, ...contact } : prev);
   };
 
   const handleAddCustomer = (cust) => setCustomers((prev) => [cust, ...prev]);
@@ -133,6 +148,7 @@ export default function App() {
     suppliers: 'Purchase & Shop Expenses',
     reports: 'GST & Tax Reports',
     settings: 'Settings, UPI QR & Auto-Update',
+    about: 'About JJ Plast Works',
   };
 
   const lowStockCount = items.filter((i) => i.stock <= i.minStock && i.minStock > 0).length;
@@ -251,10 +267,23 @@ export default function App() {
               updateStatus={updateStatus}
             />
           )}
+          {activeTab === 'about' && (
+            <AboutJJPlast
+              shopProfile={shopProfile}
+              onUpdateProfile={setShopProfile}
+              appInfo={appInfo}
+              stats={{ items: items.length, parties: customers.length, bills: invoices.length }}
+            />
+          )}
         </div>
       </main>
 
-      <DesignerInvoiceModal bill={activeDesignerBill} shopProfile={shopProfile} onClose={() => setActiveDesignerBill(null)} />
+      <DesignerInvoiceModal
+        bill={activeDesignerBill}
+        shopProfile={shopProfile}
+        onClose={() => setActiveDesignerBill(null)}
+        onUpdateBillContact={handleUpdateBillContact}
+      />
       <JobSlipModal job={activeJobSlip} shopProfile={shopProfile} onClose={() => setActiveJobSlip(null)} />
 
       {spotlightOpen && (

@@ -1,65 +1,124 @@
-import React from 'react';
-import { X, Printer, MessageCircle, Mail, QrCode, CheckCircle2, Sparkles } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { X, Printer, MessageCircle, Mail, Phone, MapPin, QrCode, CheckCircle2, Sparkles, Pencil, Check } from 'lucide-react';
 import { formatINR, openWhatsApp, openEmail, getDynamicUpiQrUrl } from '../utils/format';
 
-export default function DesignerInvoiceModal({ bill, shopProfile, onClose }) {
+export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpdateBillContact }) {
+  const [editingContact, setEditingContact] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    if (bill) {
+      setPhone(bill.customerPhone || '');
+      setWhatsapp(bill.customerWhatsapp || bill.customerPhone || '');
+      setEmail(bill.customerEmail || '');
+      setEditingContact(false);
+    }
+  }, [bill]);
+
   if (!bill) return null;
 
   const gstRate = bill.gstRate ?? 18;
   const qrSrc = shopProfile.upiQrImage || getDynamicUpiQrUrl(shopProfile.upiId, shopProfile.name, bill.grandTotal, `Bill ${bill.id}`);
+  const effectivePhone = phone || bill.customerPhone || '';
+  const effectiveWhatsapp = whatsapp || bill.customerWhatsapp || effectivePhone;
+  const effectiveEmail = email || bill.customerEmail || '';
+
+  const saveContact = () => {
+    if (onUpdateBillContact) {
+      onUpdateBillContact(bill.id, {
+        customerPhone: phone.trim(),
+        customerWhatsapp: whatsapp.trim() || phone.trim(),
+        customerEmail: email.trim(),
+      });
+    }
+    setEditingContact(false);
+  };
 
   const buildBillText = () => {
     const lines = bill.items
       .map((i, idx) => `${idx + 1}. ${i.name} — ${i.qty} ${i.unit || 'Pcs'} x ${formatINR(i.rate)} = ${formatINR(i.total)}`)
       .join('\n');
-    return `*${shopProfile.name}*\n_${shopProfile.tagline}_\n${shopProfile.address}\nPh: ${shopProfile.phone}\n==============================\n*${bill.gstEnabled ? `TAX INVOICE (GST ${gstRate}%)` : 'FINAL BILL / ESTIMATE'}*\nBill No: ${bill.id}\nDate: ${bill.date}\nParty: *${bill.customerName}*\n==============================\n${lines}\n------------------------------\nSubtotal: ${formatINR(bill.subtotal)}${bill.discount > 0 ? `\nDiscount: -${formatINR(bill.discount)}` : ''}${bill.gstEnabled ? `\nGST (${gstRate}%): ${formatINR(bill.gstAmount)}` : ''}\n*GRAND TOTAL: ${formatINR(bill.grandTotal)}*\nStatus: ${bill.status} (${bill.paymentMode})\n==============================${shopProfile.upiId ? `\nPay via UPI ID: *${shopProfile.upiId}*` : ''}\nThank you for your business!`;
+    return `*${shopProfile.name}*\n_${shopProfile.tagline}_\n${shopProfile.address}\nPh: ${shopProfile.phone}\n==============================\n*${bill.gstEnabled ? `TAX INVOICE (GST ${gstRate}%)` : 'FINAL BILL / ESTIMATE'}*\nBill No: ${bill.id}\nDate: ${bill.date}\nParty: *${bill.customerName}*${effectivePhone ? `\nMobile: ${effectivePhone}` : ''}${effectiveWhatsapp ? `\nWhatsApp: ${effectiveWhatsapp}` : ''}${effectiveEmail ? `\nEmail: ${effectiveEmail}` : ''}\n==============================\n${lines}\n------------------------------\nSubtotal: ${formatINR(bill.subtotal)}${bill.discount > 0 ? `\nDiscount: -${formatINR(bill.discount)}` : ''}${bill.gstEnabled ? `\nGST (${gstRate}%): ${formatINR(bill.gstAmount)}` : ''}\n*GRAND TOTAL: ${formatINR(bill.grandTotal)}*\nStatus: ${bill.status} (${bill.paymentMode})\n==============================${shopProfile.upiId ? `\nPay via UPI ID: *${shopProfile.upiId}*` : ''}\nThank you for your business!`;
   };
 
   const handleWhatsApp = () => {
-    const phone = bill.customerPhone || prompt('Party ka WhatsApp number dalein:');
-    if (!phone) return;
-    openWhatsApp(phone, buildBillText());
+    const target = effectiveWhatsapp || prompt('Party ka WhatsApp number dalein:');
+    if (!target) return;
+    openWhatsApp(target, buildBillText());
   };
 
   const handleEmail = () => {
-    const email = bill.customerEmail || prompt('Party ka Email address dalein:') || '';
-    openEmail(email, `Invoice ${bill.id} from ${shopProfile.name}`, buildBillText().replace(/\*/g, '').replace(/_/g, ''));
+    const target = effectiveEmail || prompt('Party ka Email address dalein:') || '';
+    openEmail(target, `Invoice ${bill.id} from ${shopProfile.name}`, buildBillText().replace(/\*/g, '').replace(/_/g, ''));
   };
 
   return (
     <div className="print-modal-wrapper fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
       <div className="print-sheet w-full max-w-3xl my-auto">
-        <div className="no-print flex flex-wrap items-center justify-between gap-2 mb-3 bg-[#141923] border border-yellow-400/40 rounded-2xl p-3">
-          <div className="flex items-center gap-2 text-yellow-400 text-xs font-bold">
-            <Sparkles className="w-4 h-4" /> Designer Bill Ready
+        <div className="no-print mb-3 bg-[#141923] border border-yellow-400/40 rounded-2xl p-3 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-yellow-400 text-xs font-bold">
+              <Sparkles className="w-4 h-4" /> Designer Bill Ready
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button onClick={() => setEditingContact((v) => !v)} className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-yellow-300 font-bold text-xs flex items-center gap-1.5">
+                <Pencil className="w-3.5 h-3.5" /> {editingContact ? 'Hide Contact Edit' : 'Edit Party Contact'}
+              </button>
+              <button onClick={handleWhatsApp} className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs flex items-center gap-1.5">
+                <MessageCircle className="w-4 h-4" /> Send to WhatsApp
+              </button>
+              <button onClick={handleEmail} className="px-3.5 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs flex items-center gap-1.5">
+                <Mail className="w-4 h-4" /> Send to Email
+              </button>
+              <button onClick={() => window.print()} className="px-3.5 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs flex items-center gap-1.5">
+                <Printer className="w-4 h-4" /> Print / Save PDF
+              </button>
+              <button onClick={onClose} className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300" title="Close">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={handleWhatsApp} className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-extrabold text-xs flex items-center gap-1.5">
-              <MessageCircle className="w-4 h-4" /> Send to WhatsApp
-            </button>
-            <button onClick={handleEmail} className="px-3.5 py-2 rounded-xl bg-blue-500 hover:bg-blue-400 text-white font-bold text-xs flex items-center gap-1.5">
-              <Mail className="w-4 h-4" /> Send to Email
-            </button>
-            <button onClick={() => window.print()} className="px-3.5 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs flex items-center gap-1.5">
-              <Printer className="w-4 h-4" /> Print / Save PDF
-            </button>
-            <button onClick={onClose} className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300" title="Close">
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+
+          {editingContact && (
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2 border-t border-slate-800">
+              <div className="sm:col-span-3 relative">
+                <Phone className="w-3.5 h-3.5 text-sky-400 absolute left-2.5 top-2.5" />
+                <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Mobile Number" className="w-full bg-[#0D1017] border border-slate-700 focus:border-yellow-400 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white outline-none" />
+              </div>
+              <div className="sm:col-span-3 relative">
+                <MessageCircle className="w-3.5 h-3.5 text-emerald-400 absolute left-2.5 top-2.5" />
+                <input value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} placeholder="WhatsApp Number" className="w-full bg-[#0D1017] border border-slate-700 focus:border-emerald-400 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white outline-none" />
+              </div>
+              <div className="sm:col-span-4 relative">
+                <Mail className="w-3.5 h-3.5 text-yellow-400 absolute left-2.5 top-2.5" />
+                <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Party Email Address" className="w-full bg-[#0D1017] border border-slate-700 focus:border-yellow-400 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white outline-none" />
+              </div>
+              <button onClick={saveContact} className="sm:col-span-2 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs flex items-center justify-center gap-1">
+                <Check className="w-3.5 h-3.5" /> Save
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="print-sheet bg-white text-slate-900 rounded-2xl overflow-hidden shadow-2xl border-2 border-yellow-400">
           <div className="bg-[#0D1017] text-white p-6 flex flex-wrap justify-between items-start gap-4 border-b-4 border-yellow-400">
-            <div className="flex items-start gap-3.5">
-              <img src="./logo.png" alt="Logo" className="w-14 h-14 rounded-xl bg-white p-1 border-2 border-yellow-400 object-contain shrink-0" />
-              <div>
-                <h1 className="text-2xl font-black tracking-wide text-yellow-400">{shopProfile.name}</h1>
-              <p className="text-xs text-slate-300 font-medium mt-0.5">{shopProfile.tagline}</p>
-              <p className="text-[11px] text-slate-400 mt-2 max-w-sm">{shopProfile.address}</p>
-              <p className="text-[11px] text-slate-300 mt-1">Mob: <span className="text-yellow-300 font-semibold">{shopProfile.phone}</span> • Email: {shopProfile.email}</p>
-                {bill.gstEnabled && shopProfile.gstin && <p className="text-[10px] text-slate-400 mt-0.5">GSTIN: {shopProfile.gstin}</p>}
+            <div className="space-y-1">
+              <h1 className="text-2xl font-black tracking-wide text-yellow-400">{shopProfile.name}</h1>
+              <p className="text-xs text-slate-300 font-medium">{shopProfile.tagline}</p>
+              <p className="text-[11px] text-slate-400 pt-1 max-w-sm flex items-start gap-1.5">
+                <MapPin className="w-3.5 h-3.5 text-yellow-400 shrink-0 mt-0.5" />
+                <span>{shopProfile.address}</span>
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-300 pt-0.5">
+                <span className="inline-flex items-center gap-1"><Phone className="w-3 h-3 text-sky-400" /> <span className="text-yellow-300 font-semibold">{shopProfile.phone}</span></span>
+                {shopProfile.whatsapp && (
+                  <span className="inline-flex items-center gap-1"><MessageCircle className="w-3 h-3 text-emerald-400" /> {shopProfile.whatsapp}</span>
+                )}
+                <span className="inline-flex items-center gap-1"><Mail className="w-3 h-3 text-yellow-400" /> {shopProfile.email}</span>
               </div>
+              {bill.gstEnabled && shopProfile.gstin && <p className="text-[10px] text-slate-400">GSTIN: {shopProfile.gstin}</p>}
             </div>
             <div className="text-right">
               <span className="inline-block px-3 py-1 rounded-full bg-yellow-400 text-black text-[11px] font-black tracking-wider">
@@ -74,11 +133,26 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose }) {
           </div>
 
           <div className="p-6 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between gap-4">
-            <div>
+            <div className="space-y-1">
               <p className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Billed To (Party)</p>
-              <p className="text-base font-extrabold text-slate-900 mt-0.5">{bill.customerName}</p>
-              {bill.customerPhone && <p className="text-xs text-slate-600">WhatsApp: {bill.customerPhone}</p>}
-              {bill.customerEmail && <p className="text-xs text-slate-600">Email: {bill.customerEmail}</p>}
+              <p className="text-base font-extrabold text-slate-900">{bill.customerName}</p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700 pt-0.5">
+                {effectivePhone && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-sky-600" /> {effectivePhone}
+                  </span>
+                )}
+                {effectiveWhatsapp && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MessageCircle className="w-3.5 h-3.5 text-emerald-600" /> {effectiveWhatsapp}
+                  </span>
+                )}
+                {effectiveEmail && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-amber-600" /> {effectiveEmail}
+                  </span>
+                )}
+              </div>
             </div>
             <div className="text-right">
               <p className="text-[10px] uppercase tracking-wider font-bold text-slate-500">Total Payable</p>
