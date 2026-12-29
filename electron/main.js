@@ -13,6 +13,15 @@ const DATA_FILE = path.join(app.getPath('userData'), 'jj-plast-works-db.json');
 let mainWindow = null;
 
 function isUpdaterConfigured() {
+  if (app.isPackaged) {
+    try {
+      const updateYml = path.join(process.resourcesPath, 'app-update.yml');
+      if (fs.existsSync(updateYml)) {
+        const yml = fs.readFileSync(updateYml, 'utf-8');
+        return !yml.includes('YOUR_GITHUB_USERNAME');
+      }
+    } catch {}
+  }
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf-8'));
     const pub = pkg?.build?.publish?.[0];

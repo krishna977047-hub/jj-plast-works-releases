@@ -25,7 +25,7 @@ export default function App() {
   const [expenses, setExpenses] = useState(INITIAL_EXPENSES);
   const [activeDesignerBill, setActiveDesignerBill] = useState(null);
   const [activeJobSlip, setActiveJobSlip] = useState(null);
-  const [appInfo, setAppInfo] = useState({ version: '3.3.0', isPackaged: false, updaterConfigured: false, dataPath: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.3.1', isPackaged: false, updaterConfigured: false, dataPath: '' });
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
