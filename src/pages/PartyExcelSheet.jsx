@@ -1,26 +1,34 @@
 import React, { useState } from 'react';
 import {
   Plus, FileSpreadsheet, Sparkles, Trash2, Pencil, CheckSquare, UserPlus,
-  Phone, MessageCircle, Mail, User, MapPin, Tag, X,
+  Phone, MessageCircle, Mail, User, MapPin, Tag, X, Building2,
 } from 'lucide-react';
 import { formatINR, exportToCSV } from '../utils/format';
 
-const EMPTY_NEW_PARTY = { name: '', phone: '', whatsapp: '', email: '', type: 'Wholesale', city: 'Jabalpur' };
+const EMPTY_NEW_PARTY = { name: '', phone: '', whatsapp: '', email: '', gstin: '', state: 'Madhya Pradesh (23)', type: 'Wholesale', city: 'Jabalpur' };
 
-export default function PartyExcelSheet({ shopProfile, customers, items, onAddCustomer, onAddSheetRow, onEditSheetRow, onDeleteSheetRow, onClearSheetAndBill }) {
+export default function PartyExcelSheet({
+  shopProfile, customers, items, partyRates = {},
+  onAddCustomer, onAddSheetRow, onEditSheetRow, onDeleteSheetRow, onClearSheetAndBill, onNotify,
+}) {
   const [selectedId, setSelectedId] = useState(customers[0]?.id || '');
   const selected = customers.find((c) => c.id === selectedId) || customers[0];
 
   const [showNewParty, setShowNewParty] = useState(false);
   const [partyForm, setPartyForm] = useState(EMPTY_NEW_PARTY);
+  const [editingRow, setEditingRow] = useState(null);
+  const [showBillConfirm, setShowBillConfirm] = useState(false);
+  const [clearAfterBill, setClearAfterBill] = useState(true);
 
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [itemName, setItemName] = useState('');
   const [itemId, setItemId] = useState('');
+  const [hsn, setHsn] = useState('');
   const [unit, setUnit] = useState('Pcs');
   const [qty, setQty] = useState('1');
   const [rate, setRate] = useState('');
   const [gstEnabled, setGstEnabled] = useState(false);
+  const [gstType, setGstType] = useState('CGST_SGST');
   const [gstRate, setGstRate] = useState(shopProfile.defaultGstRate ?? 18);
 
   const sheet = selected?.runningSheet || [];
@@ -29,7 +37,7 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
   sheet.forEach((row) => {
     const key = `${row.item.trim().toLowerCase()}__${Number(row.rate)}`;
     if (!talliedMap[key]) {
-      talliedMap[key] = { id: row.itemId || undefined, name: row.item, unit: row.unit || 'Pcs', qty: 0, rate: Number(row.rate), total: 0 };
+      talliedMap[key] = { id: row.itemId || undefined, hsn: row.hsn || '', name: row.item, unit: row.unit || 'Pcs', qty: 0, rate: Number(row.rate), total: 0 };
     }
     talliedMap[key].qty += Number(row.qty || 0);
     talliedMap[key].total = talliedMap[key].qty * talliedMap[key].rate;
@@ -45,8 +53,11 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
     setItemName(val);
     if (found) {
       setItemId(found.id);
+      setHsn(found.hsn || '');
       setUnit(found.unit);
-      setRate(String(found.wholesale));
+      const pMap = selected ? partyRates[selected.id] : null;
+      const fixed = pMap ? (pMap[found.id] ?? pMap[found.name.trim().toLowerCase()]) : undefined;
+      setRate(String(fixed !== undefined ? fixed : found.wholesale));
     } else {
       setItemId('');
     }
@@ -62,6 +73,8 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
       phone: partyForm.phone.trim(),
       whatsapp: partyForm.whatsapp.trim() || partyForm.phone.trim(),
       email: partyForm.email.trim(),
+      gstin: partyForm.gstin.trim().toUpperCase(),
+      state: partyForm.state.trim() || 'Madhya Pradesh (23)',
       type: partyForm.type || 'Wholesale',
       city: partyForm.city.trim() || 'Jabalpur',
       creditLimit: 50000,
@@ -75,45 +88,54 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
 
   const handleAddRow = (e) => {
     e.preventDefault();
-    if (!selected || !itemName || !qty || !rate) return;
+    if (!selected || !itemName.trim() || !qty || !rate) return;
     onAddSheetRow(selected.id, {
       id: `ROW-${Date.now()}`,
       itemId: itemId || undefined,
+      hsn: hsn || '',
       date,
-      item: itemName,
+      item: itemName.trim(),
       unit,
       qty: Number(qty),
       rate: Number(rate),
     });
     setItemName('');
     setItemId('');
+    setHsn('');
     setQty('1');
     setRate('');
   };
 
-  const handleEditRow = (row) => {
-    const newItem = prompt('Item Name:', row.item);
-    if (newItem === null) return;
-    const newQty = Number(prompt('Quantity:', String(row.qty)) || row.qty);
-    const newRate = Number(prompt('Price / Rate (₹):', String(row.rate)) || row.rate);
-    const newDate = prompt('Date (YYYY-MM-DD):', row.date) || row.date;
-    onEditSheetRow(selected.id, row.id, { ...row, item: newItem, qty: newQty, rate: newRate, date: newDate });
+  const handleSaveEditRow = (e) => {
+    e.preventDefault();
+    if (!selected || !editingRow) return;
+    onEditSheetRow(selected.id, editingRow.id, {
+      ...editingRow,
+      qty: Number(editingRow.qty || 1),
+      rate: Number(editingRow.rate || 0),
+    });
+    setEditingRow(null);
   };
 
-  const handleGenerateFinalBill = () => {
-    if (!selected || talliedItems.length === 0) return alert('Is party ki list me abhi koi entry nahi hai!');
+  const confirmGenerateBill = () => {
+    if (!selected || talliedItems.length === 0) return;
     const bill = {
-      id: `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+      id: null,
       date: new Date().toISOString().slice(0, 10),
       customerId: selected.id,
       customerName: selected.name,
       customerPhone: selected.phone || '',
       customerWhatsapp: selected.whatsapp || selected.phone || '',
       customerEmail: selected.email || '',
+      customerGstin: selected.gstin || '',
+      customerState: selected.state || 'Madhya Pradesh (23)',
       rateMode: 'Wholesale',
       gstEnabled,
+      gstType,
       gstRate: Number(gstRate || 0),
       paymentMode: 'Udhaar',
+      paidAmount: 0,
+      balanceDue: grandTotal,
       status: 'PENDING',
       items: talliedItems,
       subtotal: grandSubtotal,
@@ -121,8 +143,8 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
       gstAmount: gstAmt,
       grandTotal,
     };
-    const clearSheet = confirm('Final Bill generate ho raha hai! Kya is party ki purani list clear (empty) karni hai?');
-    onClearSheetAndBill(selected.id, bill, clearSheet);
+    onClearSheetAndBill(selected.id, bill, clearAfterBill);
+    setShowBillConfirm(false);
   };
 
   const liveAmount = Number(qty || 0) * Number(rate || 0);
@@ -174,9 +196,7 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
           <form onSubmit={handleAddRow} className="bg-[#141923] border border-yellow-400/30 rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-extrabold text-white">
-                  {selected.name} — Party Excel List (Date, Item, Qty, Price &amp; Amount)
-                </h3>
+                <h3 className="text-sm font-extrabold text-white">{selected.name} — Party Excel List</h3>
                 <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-slate-400 mt-1">
                   {selected.phone && <span className="inline-flex items-center gap-1"><Phone className="w-3 h-3 text-sky-400" /> {selected.phone}</span>}
                   {(selected.whatsapp || selected.phone) && <span className="inline-flex items-center gap-1 text-emerald-400"><MessageCircle className="w-3 h-3" /> {selected.whatsapp || selected.phone}</span>}
@@ -185,7 +205,10 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
               </div>
               <button
                 type="button"
-                onClick={() => exportToCSV(`${selected.name.replace(/\s+/g, '_')}_List.csv`, sheet.map((r) => ({ Date: r.date, Item: r.item, Unit: r.unit, Qty: r.qty, Price: r.rate, Amount: r.qty * r.rate })))}
+                onClick={() => {
+                  const res = exportToCSV(`${selected.name.replace(/\s+/g, '_')}_List.csv`, sheet.map((r) => ({ Date: r.date, Item: r.item, Unit: r.unit, Qty: r.qty, Price: r.rate, Amount: r.qty * r.rate })));
+                  onNotify?.(res.message, res.ok ? 'success' : 'error');
+                }}
                 className="px-3 py-1.5 rounded-lg bg-[#0D1017] border border-slate-700 text-slate-200 hover:border-yellow-400 text-xs font-bold flex items-center gap-1.5"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" /> Download Excel (.csv)
@@ -212,9 +235,7 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
               </div>
               <div className="sm:col-span-1">
                 <label className="text-[10px] text-slate-400 block mb-1">Amount</label>
-                <div className="bg-[#0D1017] border border-slate-800 rounded-xl px-2 py-2 text-xs font-extrabold text-emerald-400 text-right truncate">
-                  {formatINR(liveAmount)}
-                </div>
+                <div className="bg-[#0D1017] border border-slate-800 rounded-xl px-2 py-2 text-xs font-extrabold text-emerald-400 text-right truncate">{formatINR(liveAmount)}</div>
               </div>
               <button type="submit" className="sm:col-span-2 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs flex items-center justify-center gap-1">
                 <Plus className="w-4 h-4" /> Add to List
@@ -247,7 +268,7 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
                       <td className="py-2.5 px-3 text-right text-slate-300">{formatINR(row.rate)}</td>
                       <td className="py-2.5 px-3 text-right font-bold text-yellow-400">{formatINR(row.qty * row.rate)}</td>
                       <td className="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
-                        <button onClick={() => handleEditRow(row)} className="p-1 rounded bg-slate-800 text-yellow-400 hover:bg-yellow-400 hover:text-black inline-flex"><Pencil className="w-3 h-3" /></button>
+                        <button onClick={() => setEditingRow({ ...row })} className="p-1 rounded bg-slate-800 text-yellow-400 hover:bg-yellow-400 hover:text-black inline-flex"><Pencil className="w-3 h-3" /></button>
                         <button onClick={() => onDeleteSheetRow(selected.id, row.id)} className="p-1 rounded bg-slate-800 text-red-400 hover:bg-red-500/20 inline-flex"><Trash2 className="w-3 h-3" /></button>
                       </td>
                     </tr>
@@ -264,17 +285,17 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
                   <h4 className="text-sm font-extrabold text-yellow-400 flex items-center gap-1.5"><CheckSquare className="w-4 h-4" /> Auto Quantity Tally (Hisaab Summary)</h4>
                   <p className="text-[11px] text-slate-400">Same items ki quantity apne aap jud gayi hai</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <label className="flex items-center gap-1.5 text-xs font-bold text-slate-200 cursor-pointer">
                     <input type="checkbox" checked={gstEnabled} onChange={(e) => setGstEnabled(e.target.checked)} className="accent-yellow-400 w-4 h-4" />
                     Add GST
                   </label>
                   {gstEnabled && (
                     <div className="flex items-center gap-1">
-                      <select value={[0, 5, 12, 18, 28].includes(Number(gstRate)) ? gstRate : 'custom'} onChange={(e) => { if (e.target.value !== 'custom') setGstRate(Number(e.target.value)); }} className="bg-[#0D1017] border border-slate-700 rounded-lg px-2 py-1 text-xs text-yellow-400 font-bold">
-                        <option value={5}>5%</option><option value={12}>12%</option><option value={18}>18%</option><option value={28}>28%</option><option value="custom">Custom</option>
+                      <select value={gstType} onChange={(e) => setGstType(e.target.value)} className="bg-[#0D1017] border border-slate-700 rounded-lg px-2 py-1 text-xs text-emerald-400 font-bold">
+                        <option value="CGST_SGST">CGST+SGST</option><option value="IGST">IGST</option>
                       </select>
-                      <input type="number" min="0" max="100" value={gstRate} onChange={(e) => setGstRate(e.target.value)} className="w-14 bg-[#0D1017] border border-yellow-400/50 rounded-lg px-2 py-1 text-xs text-center text-white font-bold" title="Custom GST %" />
+                      <input type="number" min="0" max="100" value={gstRate} onChange={(e) => setGstRate(e.target.value)} className="w-14 bg-[#0D1017] border border-yellow-400/50 rounded-lg px-2 py-1 text-xs text-center text-white font-bold" />
                       <span className="text-xs text-slate-400">%</span>
                     </div>
                   )}
@@ -298,7 +319,7 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
                   <p className="text-xs text-slate-400">Final Tallied Bill Amount {gstEnabled ? `(incl. ${gstRate}% GST)` : '(Non-GST)'}</p>
                   <p className="text-2xl font-black text-yellow-400">{formatINR(grandTotal)}</p>
                 </div>
-                <button onClick={handleGenerateFinalBill} className="px-5 py-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-yellow-400/20">
+                <button onClick={() => setShowBillConfirm(true)} className="px-5 py-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-yellow-400/20">
                   <Sparkles className="w-4 h-4" /> Generate Designer Bill &amp; Send
                 </button>
               </div>
@@ -316,7 +337,7 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
             </div>
             <div className="relative">
               <User className="w-4 h-4 text-yellow-400 absolute left-3 top-2.5" />
-              <input required placeholder="Party / School Name" value={partyForm.name} onChange={(e) => setPartyForm({ ...partyForm, name: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-sm text-white" />
+              <input autoFocus required placeholder="Party / School Name" value={partyForm.name} onChange={(e) => setPartyForm({ ...partyForm, name: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-sm text-white" />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="relative">
@@ -334,6 +355,13 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="relative">
+                <Building2 className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <input placeholder="Party GSTIN (Optional)" value={partyForm.gstin} onChange={(e) => setPartyForm({ ...partyForm, gstin: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2.5 py-2 text-xs text-white font-mono uppercase" />
+              </div>
+              <input placeholder="State (e.g. MP 23)" value={partyForm.state} onChange={(e) => setPartyForm({ ...partyForm, state: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="relative">
                 <Tag className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
                 <select value={partyForm.type} onChange={(e) => setPartyForm({ ...partyForm, type: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-8 pr-2 py-2 text-xs text-white">
                   <option>Wholesale</option><option>School</option><option>Retail</option><option>Corporate</option>
@@ -346,6 +374,41 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
             </div>
             <button type="submit" className="w-full py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-sm">Add Party</button>
           </form>
+        </div>
+      )}
+
+      {editingRow && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <form onSubmit={handleSaveEditRow} className="bg-[#141923] border border-yellow-400/50 rounded-2xl p-6 w-full max-w-sm space-y-3">
+            <div className="flex justify-between items-center">
+              <h3 className="text-sm font-extrabold text-yellow-400">Edit Party List Entry</h3>
+              <button type="button" onClick={() => setEditingRow(null)}><X className="w-4 h-4 text-slate-400" /></button>
+            </div>
+            <input autoFocus required value={editingRow.item} onChange={(e) => setEditingRow({ ...editingRow, item: e.target.value })} placeholder="Item Name" className="w-full bg-[#0D1017] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+            <input type="date" value={editingRow.date} onChange={(e) => setEditingRow({ ...editingRow, date: e.target.value })} className="w-full bg-[#0D1017] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+            <div className="grid grid-cols-2 gap-2">
+              <input required type="number" min="1" value={editingRow.qty} onChange={(e) => setEditingRow({ ...editingRow, qty: e.target.value })} placeholder="Qty" className="bg-[#0D1017] border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+              <input required type="number" value={editingRow.rate} onChange={(e) => setEditingRow({ ...editingRow, rate: e.target.value })} placeholder="Price ₹" className="bg-[#0D1017] border border-slate-700 rounded-xl px-3 py-2 text-xs text-yellow-400 font-bold" />
+            </div>
+            <button type="submit" className="w-full py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs">Save Changes</button>
+          </form>
+        </div>
+      )}
+
+      {showBillConfirm && selected && (
+        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="bg-[#141923] border border-yellow-400/50 rounded-2xl p-6 w-full max-w-sm space-y-4">
+            <h3 className="text-sm font-extrabold text-yellow-400">Generate Final Tallied Bill</h3>
+            <p className="text-xs text-slate-300">Party: <strong>{selected.name}</strong> • Total: <strong className="text-yellow-400">{formatINR(grandTotal)}</strong></p>
+            <label className="flex items-center gap-2 text-xs text-slate-200 cursor-pointer bg-[#0D1017] border border-slate-800 rounded-xl p-3">
+              <input type="checkbox" checked={clearAfterBill} onChange={(e) => setClearAfterBill(e.target.checked)} className="accent-yellow-400 w-4 h-4" />
+              Bill banne ke baad is party ki list clear (empty) kar do
+            </label>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setShowBillConfirm(false)} className="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">Cancel</button>
+              <button onClick={confirmGenerateBill} className="px-4 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black text-xs font-extrabold">Generate Bill</button>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -1,28 +1,62 @@
-import React from 'react';
-import { X, Printer, MessageCircle, Mail, Phone } from 'lucide-react';
+import React, { useState } from 'react';
+import { X, Printer, MessageCircle, Mail, Phone, FileDown } from 'lucide-react';
 import { formatINR, openWhatsApp, openEmail } from '../utils/format';
 
-export default function JobSlipModal({ job, shopProfile, onClose }) {
+export default function JobSlipModal({ job, shopProfile, onClose, onNotify }) {
+  const [fallbackEmail, setFallbackEmail] = useState('');
+  const [showEmailBox, setShowEmailBox] = useState(false);
+
   if (!job) return null;
   const due = Math.max(0, Number(job.totalAmount || 0) - Number(job.advance || 0));
   const targetWa = job.whatsapp || job.phone;
 
   const slipText = `*${shopProfile.name}* — JOB SLIP\nJob ID: ${job.id}\nClient: ${job.client}\nService: ${job.serviceType}\nWork: ${job.description}\nStage: *${job.stage}*\nDelivery: ${job.deliveryDate}\nTotal: ${formatINR(job.totalAmount)} | Advance: ${formatINR(job.advance)}\n*Balance Due: ${formatINR(due)}*\nPh: ${shopProfile.phone}`;
 
-  const sendSlipWhatsApp = () => openWhatsApp(targetWa, slipText);
-  const sendSlipEmail = () => openEmail(job.email || prompt('Party ka Email address dalein:') || '', `Job Slip ${job.id} — ${shopProfile.name}`, slipText.replace(/\*/g, ''));
+  const sendSlipWhatsApp = () => {
+    const res = openWhatsApp(targetWa, slipText);
+    if (!res.ok) onNotify?.(res.message, 'error');
+  };
+
+  const sendSlipEmail = () => {
+    const target = job.email || fallbackEmail.trim();
+    if (!target) {
+      setShowEmailBox(true);
+      onNotify?.('Niche Party ka Email dalein aur Send dabayein.', 'info');
+      return;
+    }
+    openEmail(target, `Job Slip ${job.id} — ${shopProfile.name}`, slipText.replace(/\*/g, ''));
+    setShowEmailBox(false);
+  };
+
+  const handlePdf = async () => {
+    if (window.jjPlastAPI?.saveInvoicePDF) {
+      const res = await window.jjPlastAPI.saveInvoicePDF(`${job.id}_Slip.pdf`);
+      if (res?.ok) onNotify?.(`Job Slip PDF saved!\n${res.path}`, 'success');
+    } else {
+      window.print();
+    }
+  };
 
   return (
     <div className="print-modal-wrapper fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
       <div className="print-sheet w-full max-w-md">
-        <div className="no-print flex justify-between items-center mb-3 bg-[#141923] border border-yellow-400/40 rounded-2xl p-3">
-          <span className="text-xs font-bold text-yellow-400">Job Slip Preview</span>
-          <div className="flex gap-1.5">
-            <button onClick={sendSlipWhatsApp} className="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-black text-xs font-extrabold flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" /> WhatsApp</button>
-            <button onClick={sendSlipEmail} className="px-2.5 py-1.5 rounded-lg bg-blue-500 text-white text-xs font-bold flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> Email</button>
-            <button onClick={() => window.print()} className="px-2.5 py-1.5 rounded-lg bg-yellow-400 text-black text-xs font-extrabold flex items-center gap-1"><Printer className="w-3.5 h-3.5" /> Print</button>
-            <button onClick={onClose} className="p-1.5 rounded-lg bg-slate-800 text-slate-300"><X className="w-4 h-4" /></button>
+        <div className="no-print mb-3 bg-[#141923] border border-yellow-400/40 rounded-2xl p-3 space-y-2">
+          <div className="flex justify-between items-center gap-2">
+            <span className="text-xs font-bold text-yellow-400">Job Slip Preview</span>
+            <div className="flex gap-1.5">
+              <button onClick={handlePdf} className="px-2.5 py-1.5 rounded-lg bg-purple-500 text-white text-xs font-bold flex items-center gap-1"><FileDown className="w-3.5 h-3.5" /> PDF</button>
+              <button onClick={sendSlipWhatsApp} className="px-2.5 py-1.5 rounded-lg bg-emerald-500 text-black text-xs font-extrabold flex items-center gap-1"><MessageCircle className="w-3.5 h-3.5" /> WhatsApp</button>
+              <button onClick={sendSlipEmail} className="px-2.5 py-1.5 rounded-lg bg-blue-500 text-white text-xs font-bold flex items-center gap-1"><Mail className="w-3.5 h-3.5" /> Email</button>
+              <button onClick={() => window.print()} className="px-2.5 py-1.5 rounded-lg bg-yellow-400 text-black text-xs font-extrabold flex items-center gap-1"><Printer className="w-3.5 h-3.5" /> Print</button>
+              <button onClick={onClose} className="p-1.5 rounded-lg bg-slate-800 text-slate-300"><X className="w-4 h-4" /></button>
+            </div>
           </div>
+          {showEmailBox && (
+            <div className="flex gap-2">
+              <input value={fallbackEmail} onChange={(e) => setFallbackEmail(e.target.value)} placeholder="Party Email dalein..." className="flex-1 bg-[#0D1017] border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white" />
+              <button onClick={sendSlipEmail} className="px-3 py-1.5 rounded-lg bg-blue-500 text-white text-xs font-bold">Send</button>
+            </div>
+          )}
         </div>
 
         <div className="print-sheet bg-white text-slate-900 rounded-2xl border-2 border-yellow-400 p-6 space-y-4">

@@ -17,10 +17,12 @@ export default function JobOrders({ jobOrders, onSaveJob, onDeleteJob, onAdvance
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.client || !form.description) return;
+    if (!form.client.trim() || !form.description.trim()) return;
     onSaveJob({
       ...form,
       id: editingId || `JOB-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+      client: form.client.trim(),
+      description: form.description.trim(),
       whatsapp: form.whatsapp || form.phone || '',
       totalAmount: Number(form.totalAmount || 0),
       advance: Number(form.advance || 0),
@@ -89,7 +91,7 @@ export default function JobOrders({ jobOrders, onSaveJob, onDeleteJob, onAdvance
                       )}
                       <button onClick={() => openEdit(job)} title="Edit Job" className="p-1.5 rounded-lg bg-slate-800 text-yellow-400 hover:bg-yellow-400 hover:text-black inline-flex"><Pencil className="w-3.5 h-3.5" /></button>
                       <button onClick={() => onViewSlip(job)} title="View / Print Slip" className="p-1.5 rounded-lg bg-slate-800 text-slate-200 hover:bg-slate-700 inline-flex"><Printer className="w-3.5 h-3.5" /></button>
-                      <button onClick={() => { if (confirm(`Delete ${job.id}?`)) onDeleteJob(job.id); }} title="Delete Job" className="p-1.5 rounded-lg bg-slate-800 text-red-400 hover:bg-red-500/20 inline-flex"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => onDeleteJob(job.id)} title="Delete Job" className="p-1.5 rounded-lg bg-slate-800 text-red-400 hover:bg-red-500/20 inline-flex"><Trash2 className="w-3.5 h-3.5" /></button>
                     </td>
                   </tr>
                 );
@@ -100,12 +102,12 @@ export default function JobOrders({ jobOrders, onSaveJob, onDeleteJob, onAdvance
       </div>
 
       {showModal && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+        <div className="fixed inset-0 bg-black/75 flex items-center justify-center z-50 p-4">
           <form onSubmit={handleSubmit} className="bg-[#141923] border border-yellow-400/40 rounded-2xl p-6 w-full max-w-md space-y-3">
             <div className="flex justify-between items-center"><h3 className="text-base font-bold text-yellow-400">{editingId ? 'Edit Job Order' : 'New Job Order / Repair Token'}</h3><button type="button" onClick={() => setShowModal(false)}><X className="w-5 h-5 text-slate-400" /></button></div>
             <div className="relative">
               <User className="w-4 h-4 text-yellow-400 absolute left-3 top-2.5" />
-              <input required placeholder="Client / School Name" value={form.client} onChange={(e) => setForm({ ...form, client: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-sm text-white" />
+              <input autoFocus required placeholder="Client / School Name" value={form.client} onChange={(e) => setForm({ ...form, client: e.target.value })} className="w-full bg-[#0D1017] border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-sm text-white" />
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="relative">

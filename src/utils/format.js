@@ -3,10 +3,53 @@ export const formatINR = (amount) => {
   return '₹' + num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
 };
 
+export const getFinancialYear = (dateStr) => {
+  const d = dateStr ? new Date(dateStr) : new Date();
+  if (isNaN(d.getTime())) return '2026-27';
+  const y = d.getFullYear();
+  const m = d.getMonth() + 1; // 1-12
+  if (m >= 4) return `${y}-${String((y + 1) % 100).padStart(2, '0')}`;
+  return `${y - 1}-${String(y % 100).padStart(2, '0')}`;
+};
+
+export const formatSerialId = (prefix, num, dateStr) => {
+  const fy = getFinancialYear(dateStr);
+  return `${prefix || 'JJ'}/${fy}/${String(num || 1).padStart(3, '0')}`;
+};
+
+export const numberToIndianWords = (amount) => {
+  const num = Math.round(Math.abs(Number(amount || 0)));
+  if (num === 0) return 'Rupees Zero Only';
+  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+    'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const twoDigits = (n) => {
+    if (n < 20) return ones[n];
+    return `${tens[Math.floor(n / 10)]}${n % 10 ? ' ' + ones[n % 10] : ''}`.trim();
+  };
+  const threeDigits = (n) => {
+    const h = Math.floor(n / 100);
+    const r = n % 100;
+    return `${h ? ones[h] + ' Hundred' : ''}${h && r ? ' ' : ''}${r ? twoDigits(r) : ''}`.trim();
+  };
+
+  let n = num;
+  const parts = [];
+  const crore = Math.floor(n / 10000000);
+  if (crore) { parts.push(`${twoDigits(crore)} Crore`); n %= 10000000; }
+  const lakh = Math.floor(n / 100000);
+  if (lakh) { parts.push(`${twoDigits(lakh)} Lakh`); n %= 100000; }
+  const thousand = Math.floor(n / 1000);
+  if (thousand) { parts.push(`${twoDigits(thousand)} Thousand`); n %= 1000; }
+  if (n) { parts.push(threeDigits(n)); }
+
+  return `Rupees ${parts.join(' ').trim()} Only`;
+};
+
 export const exportToCSV = (filename, rows) => {
   if (!rows || !rows.length) {
-    alert('Export karne ke liye koi data nahi hai.');
-    return;
+    return { ok: false, message: 'Export karne ke liye koi data nahi hai.' };
   }
   const headers = Object.keys(rows[0]);
   const csv = [
@@ -24,21 +67,23 @@ export const exportToCSV = (filename, rows) => {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+  return { ok: true, message: `${filename} download ho gaya!` };
 };
 
 export const openWhatsApp = (phone, text) => {
   const clean = String(phone || '').replace(/\D/g, '');
   if (!clean) {
-    alert('Valid WhatsApp mobile number dalein.');
-    return;
+    return { ok: false, message: 'Valid WhatsApp mobile number dalein.' };
   }
   const full = clean.length === 10 ? `91${clean}` : clean;
   window.open(`https://wa.me/${full}?text=${encodeURIComponent(text)}`, '_blank');
+  return { ok: true };
 };
 
 export const openEmail = (email, subject, body) => {
   const mailto = `mailto:${encodeURIComponent(email || '')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
   window.open(mailto, '_blank');
+  return { ok: true };
 };
 
 export const getDynamicUpiQrUrl = (upiId, shopName, amount, note) => {

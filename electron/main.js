@@ -10,7 +10,38 @@ try {
 }
 
 const DATA_FILE = path.join(app.getPath('userData'), 'jj-plast-works-db.json');
+const AUTO_BACKUP_DIR = path.join(app.getPath('documents'), 'JJ-Plast-AutoBackups');
 let mainWindow = null;
+
+function restoreWindowFocus() {
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.focus();
+    mainWindow.webContents.focus();
+  }
+}
+
+function writeDailyAutoBackup(jsonString) {
+  try {
+    fs.mkdirSync(AUTO_BACKUP_DIR, { recursive: true });
+    const today = new Date().toISOString().slice(0, 10);
+    const target = path.join(AUTO_BACKUP_DIR, `JJ-Plast-AutoBackup-${today}.json`);
+    fs.writeFileSync(target, jsonString, 'utf-8');
+
+    // Keep latest 15 daily auto-backups
+    const allFiles = fs
+      .readdirSync(AUTO_BACKUP_DIR)
+      .filter((f) => f.startsWith('JJ-Plast-AutoBackup-') && f.endsWith('.json'))
+      .sort()
+      .reverse();
+    for (const oldFile of allFiles.slice(15)) {
+      try {
+        fs.unlinkSync(path.join(AUTO_BACKUP_DIR, oldFile));
+      } catch {}
+    }
+  } catch (err) {
+    console.warn('Auto backup warning:', err.message);
+  }
+}
 
 function isUpdaterConfigured() {
   if (app.isPackaged) {
@@ -86,6 +117,8 @@ function setupAutoUpdater() {
       .then((res) => {
         if (res.response === 0) {
           autoUpdater.quitAndInstall();
+        } else {
+          restoreWindowFocus();
         }
       });
   });
@@ -116,13 +149,19 @@ function createWindow() {
     },
   });
 
-  // Open WhatsApp (wa.me), mailto:, and external links in user's default browser / OS app
+  // Open WhatsApp (wa.me), mailto:, and external links in default browser / OS app
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://') || url.startsWith('mailto:')) {
       shell.openExternal(url).catch(() => {});
       return { action: 'deny' };
     }
     return { action: 'allow' };
+  });
+
+  mainWindow.on('focus', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.focus();
+    }
   });
 
   if (!app.isPackaged) {
@@ -137,6 +176,7 @@ ipcMain.handle('app:info', async () => ({
   isPackaged: app.isPackaged,
   updaterConfigured: isUpdaterConfigured(),
   dataPath: DATA_FILE,
+  autoBackupDir: AUTO_BACKUP_DIR,
 }));
 
 ipcMain.handle('updater:check', async () => {
@@ -144,7 +184,7 @@ ipcMain.handle('updater:check', async () => {
     return { ok: false, message: 'Auto-update sirf installed .exe app me kaam karta hai.' };
   }
   if (!autoUpdater || !isUpdaterConfigured()) {
-    return { ok: false, message: 'GitHub repo publish config set nahi hai (package.json me YOUR_GITHUB_USERNAME badlein).' };
+    return { ok: false, message: 'GitHub repo publish config set nahi hai.' };
   }
   try {
     await autoUpdater.checkForUpdates();
@@ -176,8 +216,10 @@ ipcMain.handle('db:load', async () => {
 
 ipcMain.handle('db:save', async (_e, data) => {
   try {
+    const serialized = JSON.stringify(data, null, 2);
     fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2), 'utf-8');
+    fs.writeFileSync(DATA_FILE, serialized, 'utf-8');
+    writeDailyAutoBackup(serialized);
     return { ok: true, path: DATA_FILE };
   } catch (err) {
     console.error('DB save error:', err);
@@ -191,9 +233,45 @@ ipcMain.handle('db:backup', async (_e, data) => {
     defaultPath: `JJ-Plast-Backup-${new Date().toISOString().slice(0, 10)}.json`,
     filters: [{ name: 'JSON Backup', extensions: ['json'] }],
   });
+  restoreWindowFocus();
   if (!filePath) return { ok: false, cancelled: true };
   fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
   return { ok: true, path: filePath };
+});
+
+ipcMain.handle('backup:openFolder', async () => {
+  try {
+    fs.mkdirSync(AUTO_BACKUP_DIR, { recursive: true });
+    await shell.openPath(AUTO_BACKUP_DIR);
+    return { ok: true, path: AUTO_BACKUP_DIR };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('pdf:save', async (_e, { filename }) => {
+  try {
+    const safeName = String(filename || 'JJ-Plast-Invoice.pdf').replace(/[\\/:*?"<>|]/g, '-');
+    const { filePath } = await dialog.showSaveDialog(mainWindow, {
+      title: 'Save Bill as A4 PDF',
+      defaultPath: path.join(app.getPath('downloads'), safeName),
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+    restoreWindowFocus();
+    if (!filePath) return { ok: false, cancelled: true };
+
+    const pdfBuffer = await mainWindow.webContents.printToPDF({
+      printBackground: true,
+      pageSize: 'A4',
+      margins: { top: 0.3, bottom: 0.3, left: 0.3, right: 0.3 },
+    });
+    fs.writeFileSync(filePath, pdfBuffer);
+    shell.showItemInFolder(filePath);
+    return { ok: true, path: filePath };
+  } catch (err) {
+    restoreWindowFocus();
+    return { ok: false, error: err.message };
+  }
 });
 
 app.whenReady().then(() => {
