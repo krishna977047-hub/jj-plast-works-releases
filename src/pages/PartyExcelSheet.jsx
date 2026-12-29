@@ -137,7 +137,9 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
           </button>
         </div>
         <div className="space-y-2 max-h-[70vh] overflow-y-auto">
-          {customers.map((c) => {
+          {customers.length === 0 ? (
+            <p className="text-xs text-slate-500 text-center py-8">Abhi koi party add nahi hai.</p>
+          ) : customers.map((c) => {
             const rowsCount = (c.runningSheet || []).length;
             const totalAmt = (c.runningSheet || []).reduce((s, r) => s + Number(r.qty) * Number(r.rate), 0);
             const active = selected?.id === c.id;
@@ -159,7 +161,15 @@ export default function PartyExcelSheet({ shopProfile, customers, items, onAddCu
         </div>
       </div>
 
-      {selected && (
+      {!selected ? (
+        <div className="lg:col-span-9 bg-[#141923] border border-dashed border-slate-700 rounded-2xl p-10 flex flex-col items-center justify-center text-center space-y-3">
+          <p className="text-sm font-bold text-slate-200">Party Excel Lists abhi khali hain</p>
+          <p className="text-xs text-slate-400 max-w-md">Pehle ek Party add karein, phir unki date-wise item entries aur Auto Quantity Tally yahan banayein.</p>
+          <button onClick={() => setShowNewParty(true)} className="px-4 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs flex items-center gap-1.5">
+            <UserPlus className="w-4 h-4" /> + Add First Party
+          </button>
+        </div>
+      ) : (
         <div className="lg:col-span-9 space-y-5">
           <form onSubmit={handleAddRow} className="bg-[#141923] border border-yellow-400/30 rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

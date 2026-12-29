@@ -37,6 +37,8 @@ export default function POSBilling({ shopProfile, items, customers, onSaveInvoic
         setPartyPhone(c.phone || '');
         setPartyWhatsapp(c.whatsapp || c.phone || '');
         setPartyEmail(c.email || '');
+      } else {
+        setSelectedCustomerId('WALKIN');
       }
     }
   }, [selectedCustomerId, customers]);
@@ -128,7 +130,18 @@ export default function POSBilling({ shopProfile, items, customers, onSaveInvoic
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[65vh] overflow-y-auto pr-1">
-          {filteredItems.map((item) => (
+          {filteredItems.length === 0 ? (
+            <div className="sm:col-span-2 bg-[#141923] border border-dashed border-slate-700 rounded-2xl p-8 text-center space-y-2.5">
+              <p className="text-xs text-slate-400">
+                {items.length === 0
+                  ? 'Abhi Inventory me koi item nahi hai. Upar "+ Manual Item" se direct bill banayein ya Inventory tab me apne items add karein.'
+                  : 'Is search / category me koi item nahi mila.'}
+              </p>
+              <button onClick={addManualCustomItem} className="px-4 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs inline-flex items-center gap-1.5">
+                <PlusCircle className="w-4 h-4" /> + Add Manual Item to Bill
+              </button>
+            </div>
+          ) : filteredItems.map((item) => (
             <button key={item.id} onClick={() => addToCart(item)} className="text-left bg-[#141923] border border-slate-800 hover:border-yellow-400 rounded-2xl p-4 transition group flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1">

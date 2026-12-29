@@ -69,7 +69,9 @@ export function SuppliersExpenses({ expenses, onSaveExpense, onDeleteExpense }) 
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-800/80">
-            {expenses.map((ex) => (
+            {expenses.length === 0 ? (
+              <tr><td colSpan={5} className="py-8 text-center text-slate-500">Abhi koi purchase ya expense entry nahi hai.</td></tr>
+            ) : expenses.map((ex) => (
               <tr key={ex.id}>
                 <td className="py-3 text-slate-400">{ex.date}</td>
                 <td className="py-3 text-slate-100 font-semibold">{ex.title} <span className="text-[10px] text-slate-500">({ex.mode})</span></td>
@@ -134,7 +136,7 @@ export function GSTReports({ invoices, expenses }) {
   );
 }
 
-export function SettingsBackup({ shopProfile, onUpdateProfile, fullState, onRestoreState, appInfo, updateStatus }) {
+export function SettingsBackup({ shopProfile, onUpdateProfile, fullState, onRestoreState, onResetAllData, appInfo, updateStatus }) {
   const [profile, setProfile] = useState(shopProfile);
   const [updateMsg, setUpdateMsg] = useState('');
 
@@ -282,7 +284,7 @@ export function SettingsBackup({ shopProfile, onUpdateProfile, fullState, onRest
         <div className="bg-[#141923] border border-yellow-400/30 rounded-2xl p-6 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-yellow-400">App Version &amp; Auto-Update</h2>
-            <span className="text-xs font-mono font-bold bg-yellow-400/15 text-yellow-300 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.4.0'}</span>
+            <span className="text-xs font-mono font-bold bg-yellow-400/15 text-yellow-300 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.5.0'}</span>
           </div>
           <p className="text-xs text-slate-400">
             GitHub Releases auto-updater connected hai. Naya update aate hi app khud download karke restart ka popup dikha dega.
@@ -300,6 +302,25 @@ export function SettingsBackup({ shopProfile, onUpdateProfile, fullState, onRest
           {(updateStatus?.message || updateMsg) && (
             <p className="text-xs text-emerald-400 font-medium">{updateStatus?.message || updateMsg}</p>
           )}
+        </div>
+
+        <div className="bg-[#141923] border border-red-500/35 rounded-2xl p-6 space-y-3">
+          <h2 className="text-base font-bold text-red-400 flex items-center gap-2"><Trash2 className="w-4 h-4" /> Clean Start — Reset All Data to Zero</h2>
+          <p className="text-xs text-slate-400">
+            Saare Items, Parties, Bills, Job Orders aur Expenses clear (₹0) ho jayenge. Aapka Shop Profile, GST % aur UPI QR bilkul safe rahega.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              if (confirm('Kya aap sach me saare Items, Parties, Bills, Job Orders aur Expenses delete karke sab ₹0 (clean) karna chahte hain?')) {
+                onResetAllData();
+                alert('App poora clean (₹0) ho gaya hai! Ab aap manual apna data add kar sakte hain.');
+              }
+            }}
+            className="px-4 py-2.5 rounded-xl bg-red-500/15 border border-red-500/50 hover:bg-red-500 hover:text-white text-red-400 font-extrabold text-xs flex items-center gap-2 transition"
+          >
+            <Trash2 className="w-4 h-4" /> Reset All Data to Zero (₹0)
+          </button>
         </div>
       </div>
     </div>

@@ -1,18 +1,40 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { TrendingUp, Wallet, BookOpen, Briefcase, AlertTriangle, ArrowUpRight, Trash2, CheckCircle2, Eye } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
-import { MONTHLY_ANALYTICS } from '../data/initialData';
 import { formatINR } from '../utils/format';
 
-export default function Dashboard({ invoices, items, customers, jobOrders, setActiveTab, onToggleInvoiceStatus, onDeleteInvoice, onViewBill }) {
+export default function Dashboard({ invoices, items, customers, jobOrders, expenses = [], setActiveTab, onToggleInvoiceStatus, onDeleteInvoice, onViewBill }) {
   const totalSales = invoices.reduce((s, inv) => s + Number(inv.grandTotal || 0), 0);
   const cashTotal = invoices.filter((i) => i.paymentMode === 'Cash').reduce((s, i) => s + Number(i.grandTotal || 0), 0);
   const upiTotal = invoices.filter((i) => i.paymentMode === 'UPI').reduce((s, i) => s + Number(i.grandTotal || 0), 0);
   const collectionTotal = cashTotal + upiTotal;
 
-  const pendingUdhaar = customers.reduce((sum, c) => sum + Math.max(0, c.ledger.reduce((a, l) => a + (Number(l.udhaar || 0) - Number(l.jama || 0)), 0)), 0);
+  const pendingUdhaar = customers.reduce((sum, c) => sum + Math.max(0, (c.ledger || []).reduce((a, l) => a + (Number(l.udhaar || 0) - Number(l.jama || 0)), 0)), 0);
   const activeJobs = jobOrders.filter((j) => j.stage !== 'Delivered');
   const lowStockItems = items.filter((i) => i.stock <= i.minStock && i.minStock > 0);
+
+  // Live 6-month analytics computed directly from real invoices & expenses (starts at ₹0)
+  const chartData = useMemo(() => {
+    const now = new Date();
+    const months = [];
+    for (let offset = 5; offset >= 0; offset--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const label = d.toLocaleDateString('en-IN', { month: 'short' });
+      const rev = invoices
+        .filter((inv) => String(inv.date || '').startsWith(ym))
+        .reduce((s, inv) => s + Number(inv.grandTotal || 0), 0);
+      const exp = expenses
+        .filter((ex) => String(ex.date || '').startsWith(ym))
+        .reduce((s, ex) => s + Number(ex.amount || 0), 0);
+      months.push({
+        month: label,
+        revenue: rev,
+        profit: Math.max(0, rev - exp),
+      });
+    }
+    return months;
+  }, [invoices, expenses]);
 
   return (
     <div className="space-y-6">
@@ -32,8 +54,8 @@ export default function Dashboard({ invoices, items, customers, jobOrders, setAc
           </div>
           <p className="text-3xl font-extrabold text-white mt-3">{formatINR(collectionTotal)}</p>
           <div className="w-full h-1.5 bg-slate-800 rounded-full mt-3 overflow-hidden flex">
-            <div className="bg-yellow-400 h-full" style={{ width: `${collectionTotal ? Math.round((cashTotal / collectionTotal) * 100) : 50}%` }} />
-            <div className="bg-amber-600 h-full flex-1" />
+            <div className="bg-yellow-400 h-full" style={{ width: `${collectionTotal ? Math.round((cashTotal / collectionTotal) * 100) : 0}%` }} />
+            <div className="bg-amber-600 h-full" style={{ width: `${collectionTotal ? Math.round((upiTotal / collectionTotal) * 100) : 0}%` }} />
           </div>
           <p className="text-[11px] text-slate-400 mt-1.5 flex justify-between">
             <span>Cash {collectionTotal ? Math.round((cashTotal / collectionTotal) * 100) : 0}%</span>
@@ -64,23 +86,23 @@ export default function Dashboard({ invoices, items, customers, jobOrders, setAc
         <div className="lg:col-span-2 bg-[#141923] border border-slate-800 rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h2 className="text-base font-bold text-white">Sales &amp; Net Profit Analytics</h2>
-              <p className="text-xs text-slate-400">6 Months Revenue vs Net Profit (Sample Trend)</p>
+              <h2 className="text-base font-bold text-white">Sales &amp; Net Cash Analytics</h2>
+              <p className="text-xs text-slate-400">Live 6 Months Revenue vs Net (₹) — aapke bills ke hisaab se auto-update</p>
             </div>
           </div>
           <div className="h-60">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={MONTHLY_ANALYTICS}>
+              <AreaChart data={chartData}>
                 <defs>
                   <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#FACC15" stopOpacity={0.45} /><stop offset="95%" stopColor="#FACC15" stopOpacity={0.0} /></linearGradient>
                   <linearGradient id="profGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#34D399" stopOpacity={0.35} /><stop offset="95%" stopColor="#34D399" stopOpacity={0.0} /></linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#1E2534" />
                 <XAxis dataKey="month" stroke="#94A3B8" fontSize={12} />
-                <YAxis stroke="#94A3B8" fontSize={11} tickFormatter={(v) => `₹${v / 1000}k`} />
+                <YAxis stroke="#94A3B8" fontSize={11} tickFormatter={(v) => (v >= 1000 ? `₹${v / 1000}k` : `₹${v}`)} />
                 <Tooltip contentStyle={{ backgroundColor: '#0D1017', borderColor: '#FACC15', borderRadius: '12px', fontSize: '12px' }} formatter={(v) => formatINR(v)} />
                 <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#FACC15" strokeWidth={2.5} fill="url(#revGrad)" />
-                <Area type="monotone" dataKey="profit" name="Net Profit" stroke="#34D399" strokeWidth={2} fill="url(#profGrad)" />
+                <Area type="monotone" dataKey="profit" name="Net Cash" stroke="#34D399" strokeWidth={2} fill="url(#profGrad)" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -92,7 +114,12 @@ export default function Dashboard({ invoices, items, customers, jobOrders, setAc
             <button onClick={() => setActiveTab('inventory')} className="text-xs text-yellow-400 hover:underline font-semibold">Manage</button>
           </div>
           <div className="space-y-2.5 overflow-y-auto max-h-60 pr-1">
-            {lowStockItems.length === 0 ? (
+            {items.length === 0 ? (
+              <div className="text-center py-8 space-y-2">
+                <p className="text-xs text-slate-400">Abhi Inventory me koi item add nahi hai.</p>
+                <button onClick={() => setActiveTab('inventory')} className="text-xs px-3 py-1.5 rounded-lg bg-yellow-400 text-black font-bold hover:bg-yellow-300">+ Add First Item</button>
+              </div>
+            ) : lowStockItems.length === 0 ? (
               <p className="text-xs text-slate-400 py-8 text-center">Sabhi items ka stock full hai!</p>
             ) : (
               lowStockItems.map((item) => (
@@ -123,7 +150,7 @@ export default function Dashboard({ invoices, items, customers, jobOrders, setAc
             </thead>
             <tbody className="divide-y divide-slate-800/70">
               {invoices.length === 0 ? (
-                <tr><td colSpan={7} className="py-8 text-center text-slate-500">Abhi koi bill save nahi hai.</td></tr>
+                <tr><td colSpan={7} className="py-8 text-center text-slate-500">Abhi koi bill save nahi hai. "+ New Bill" se apna pehla bill banayein.</td></tr>
               ) : (
                 invoices.slice(0, 15).map((inv) => (
                   <tr key={inv.id} className="hover:bg-slate-800/30">

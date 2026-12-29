@@ -62,7 +62,16 @@ export default function Inventory({ items, onSaveItem, onDeleteItem, onRestockIt
         <table className="w-full text-left text-xs">
           <thead><tr className="text-slate-400 border-b border-slate-800"><th className="pb-3">SKU</th><th className="pb-3">ITEM NAME</th><th className="pb-3 text-right">PURCHASE</th><th className="pb-3 text-right">WHOLESALE</th><th className="pb-3 text-right">RETAIL</th><th className="pb-3 text-right">STOCK</th><th className="pb-3 text-right">ACTIONS</th></tr></thead>
           <tbody className="divide-y divide-slate-800/80">
-            {filtered.map((item) => (
+            {filtered.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="py-10 text-center text-slate-400">
+                  <p className="mb-2">{items.length === 0 ? 'Abhi Inventory khali hai. Apna pehla item manual add karein.' : 'Koi matching item nahi mila.'}</p>
+                  {items.length === 0 && (
+                    <button onClick={openAdd} className="px-4 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs">+ Add First Item</button>
+                  )}
+                </td>
+              </tr>
+            ) : filtered.map((item) => (
               <tr key={item.id} className="hover:bg-slate-800/30">
                 <td className="py-3 font-mono text-slate-400">{item.id}</td>
                 <td className="py-3 font-bold text-slate-100">{item.name}<span className="block text-[10px] text-slate-400 font-normal">{item.category} • {item.unit}</span></td>

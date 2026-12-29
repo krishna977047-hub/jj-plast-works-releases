@@ -101,7 +101,9 @@ export default function KhataBook({ shopProfile, customers, onSaveCustomer, onDe
           </button>
         </div>
         <div className="space-y-2 max-h-[65vh] overflow-y-auto">
-          {customers.map((c) => {
+          {customers.length === 0 ? (
+            <p className="text-xs text-slate-500 text-center py-8">Abhi koi party add nahi hai.</p>
+          ) : customers.map((c) => {
             const t = getTotals(c);
             return (
               <div key={c.id} onClick={() => setSelectedId(c.id)} className={`cursor-pointer p-3.5 rounded-xl border transition ${selected?.id === c.id ? 'bg-yellow-400/10 border-yellow-400' : 'bg-[#0D1017] border-slate-800 hover:border-slate-700'}`}>
@@ -122,7 +124,15 @@ export default function KhataBook({ shopProfile, customers, onSaveCustomer, onDe
         </div>
       </div>
 
-      {selected && (
+      {!selected ? (
+        <div className="lg:col-span-8 bg-[#141923] border border-dashed border-slate-700 rounded-2xl p-10 flex flex-col items-center justify-center text-center space-y-3">
+          <p className="text-sm font-bold text-slate-200">Khata Book abhi bilkul clean (₹0) hai</p>
+          <p className="text-xs text-slate-400 max-w-sm">Apni pehli Party / School add karke unka Udhaar, Jama aur WhatsApp/Email reminders manage karein.</p>
+          <button onClick={openAddParty} className="px-4 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs flex items-center gap-1.5">
+            <UserPlus className="w-4 h-4" /> + Add First Party
+          </button>
+        </div>
+      ) : (
         <div className="lg:col-span-8 bg-[#141923] border border-slate-800 rounded-2xl p-5 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
             <div className="space-y-1">

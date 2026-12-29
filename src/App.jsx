@@ -26,7 +26,7 @@ export default function App() {
   const [expenses, setExpenses] = useState(INITIAL_EXPENSES);
   const [activeDesignerBill, setActiveDesignerBill] = useState(null);
   const [activeJobSlip, setActiveJobSlip] = useState(null);
-  const [appInfo, setAppInfo] = useState({ version: '3.4.0', isPackaged: false, updaterConfigured: false, dataPath: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.5.0', isPackaged: false, updaterConfigured: false, dataPath: '' });
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -51,11 +51,20 @@ export default function App() {
       }
       if (saved) {
         if (saved.shopProfile) setShopProfile({ ...DEFAULT_SHOP_PROFILE, ...saved.shopProfile });
-        if (saved.items) setItems(saved.items);
-        if (saved.customers) setCustomers(saved.customers.map((c) => ({ runningSheet: [], ledger: [], whatsapp: c.phone || '', ...c })));
-        if (saved.invoices) setInvoices(saved.invoices);
-        if (saved.jobOrders) setJobOrders(saved.jobOrders);
-        if (saved.expenses) setExpenses(saved.expenses);
+        if (saved.cleanResetV35Done) {
+          if (saved.items) setItems(saved.items);
+          if (saved.customers) setCustomers(saved.customers.map((c) => ({ runningSheet: [], ledger: [], whatsapp: c.phone || '', ...c })));
+          if (saved.invoices) setInvoices(saved.invoices);
+          if (saved.jobOrders) setJobOrders(saved.jobOrders);
+          if (saved.expenses) setExpenses(saved.expenses);
+        } else {
+          // One-time v3.5.0 clean start: clears old sample data while keeping Shop Profile & UPI QR safe
+          setItems([]);
+          setCustomers([]);
+          setInvoices([]);
+          setJobOrders([]);
+          setExpenses([]);
+        }
       }
       setLoaded(true);
     }
@@ -70,7 +79,7 @@ export default function App() {
 
   useEffect(() => {
     if (!loaded) return;
-    const payload = { shopProfile, items, customers, invoices, jobOrders, expenses };
+    const payload = { shopProfile, items, customers, invoices, jobOrders, expenses, cleanResetV35Done: true };
     if (window.jjPlastAPI?.saveDB) window.jjPlastAPI.saveDB(payload);
     else localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }, [shopProfile, items, customers, invoices, jobOrders, expenses, loaded]);
@@ -138,6 +147,16 @@ export default function App() {
 
   const handleSaveExpense = (exp, isEdit) => setExpenses((prev) => isEdit ? prev.map((e) => e.id === exp.id ? exp : e) : [exp, ...prev]);
 
+  const handleResetAllData = () => {
+    setItems([]);
+    setCustomers([]);
+    setInvoices([]);
+    setJobOrders([]);
+    setExpenses([]);
+    setActiveDesignerBill(null);
+    setActiveJobSlip(null);
+  };
+
   const titles = {
     dashboard: 'Dashboard Overview',
     pos: 'POS Billing & Designer Invoice',
@@ -194,6 +213,7 @@ export default function App() {
               items={items}
               customers={customers}
               jobOrders={jobOrders}
+              expenses={expenses}
               setActiveTab={setActiveTab}
               onToggleInvoiceStatus={(id) => setInvoices((p) => p.map((i) => i.id === id ? { ...i, status: i.status === 'PAID' ? 'PENDING' : 'PAID' } : i))}
               onDeleteInvoice={(id) => setInvoices((p) => p.filter((i) => i.id !== id))}
@@ -254,7 +274,8 @@ export default function App() {
             <SettingsBackup
               shopProfile={shopProfile}
               onUpdateProfile={setShopProfile}
-              fullState={{ shopProfile, items, customers, invoices, jobOrders, expenses }}
+              fullState={{ shopProfile, items, customers, invoices, jobOrders, expenses, cleanResetV35Done: true }}
+              onResetAllData={handleResetAllData}
               onRestoreState={(d) => {
                 if (d.shopProfile) setShopProfile({ ...DEFAULT_SHOP_PROFILE, ...d.shopProfile });
                 if (d.items) setItems(d.items);

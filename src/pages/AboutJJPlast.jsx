@@ -78,7 +78,7 @@ export default function AboutJJPlast({ shopProfile, onUpdateProfile, appInfo, st
             <p className="font-semibold text-slate-200 flex items-center justify-end gap-1">
               <ShieldCheck className="w-3.5 h-3.5 text-yellow-400" /> Proprietor / Admin: {shopProfile.adminName}
             </p>
-            <p className="font-mono text-[10px] text-slate-400 mt-0.5">ERP v{appInfo?.version || '3.4.0'}</p>
+            <p className="font-mono text-[10px] text-slate-400 mt-0.5">ERP v{appInfo?.version || '3.5.0'}</p>
           </div>
         </div>
       </div>
