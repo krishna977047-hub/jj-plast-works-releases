@@ -1,0 +1,152 @@
+import React from 'react';
+import { TrendingUp, Wallet, BookOpen, Briefcase, AlertTriangle, ArrowUpRight, Trash2, CheckCircle2, Eye } from 'lucide-react';
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
+import { MONTHLY_ANALYTICS } from '../data/initialData';
+import { formatINR } from '../utils/format';
+
+export default function Dashboard({ invoices, items, customers, jobOrders, setActiveTab, onToggleInvoiceStatus, onDeleteInvoice, onViewBill }) {
+  const totalSales = invoices.reduce((s, inv) => s + Number(inv.grandTotal || 0), 0);
+  const cashTotal = invoices.filter((i) => i.paymentMode === 'Cash').reduce((s, i) => s + Number(i.grandTotal || 0), 0);
+  const upiTotal = invoices.filter((i) => i.paymentMode === 'UPI').reduce((s, i) => s + Number(i.grandTotal || 0), 0);
+  const collectionTotal = cashTotal + upiTotal;
+
+  const pendingUdhaar = customers.reduce((sum, c) => sum + Math.max(0, c.ledger.reduce((a, l) => a + (Number(l.udhaar || 0) - Number(l.jama || 0)), 0)), 0);
+  const activeJobs = jobOrders.filter((j) => j.stage !== 'Delivered');
+  const lowStockItems = items.filter((i) => i.stock <= i.minStock && i.minStock > 0);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="bg-[#141923] border border-slate-800 rounded-2xl p-5">
+          <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
+            <span className="flex items-center gap-2"><TrendingUp className="w-4 h-4 text-yellow-400" /> Total Sales</span>
+            <span className="text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">{invoices.length} Bills</span>
+          </div>
+          <p className="text-3xl font-extrabold text-white mt-3">{formatINR(totalSales)}</p>
+          <p className="text-xs text-slate-400 mt-2">Cash: {formatINR(cashTotal)} • UPI: {formatINR(upiTotal)}</p>
+        </div>
+
+        <div className="bg-[#141923] border border-slate-800 rounded-2xl p-5">
+          <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
+            <span className="flex items-center gap-2"><Wallet className="w-4 h-4 text-yellow-400" /> Cash &amp; UPI Collection</span>
+          </div>
+          <p className="text-3xl font-extrabold text-white mt-3">{formatINR(collectionTotal)}</p>
+          <div className="w-full h-1.5 bg-slate-800 rounded-full mt-3 overflow-hidden flex">
+            <div className="bg-yellow-400 h-full" style={{ width: `${collectionTotal ? Math.round((cashTotal / collectionTotal) * 100) : 50}%` }} />
+            <div className="bg-amber-600 h-full flex-1" />
+          </div>
+          <p className="text-[11px] text-slate-400 mt-1.5 flex justify-between">
+            <span>Cash {collectionTotal ? Math.round((cashTotal / collectionTotal) * 100) : 0}%</span>
+            <span>UPI {collectionTotal ? Math.round((upiTotal / collectionTotal) * 100) : 0}%</span>
+          </p>
+        </div>
+
+        <div onClick={() => setActiveTab('khata')} className="cursor-pointer bg-gradient-to-br from-yellow-500/15 to-[#141923] border border-yellow-400/30 rounded-2xl p-5 hover:border-yellow-400 transition">
+          <div className="flex items-center justify-between text-yellow-300 text-xs font-medium">
+            <span className="flex items-center gap-2"><BookOpen className="w-4 h-4" /> Pending Udhaar (Khata)</span>
+            <ArrowUpRight className="w-4 h-4" />
+          </div>
+          <p className="text-3xl font-extrabold text-yellow-400 mt-3">{formatINR(pendingUdhaar)}</p>
+          <p className="text-xs text-slate-300 mt-2">{customers.length} Parties • Click to Manage</p>
+        </div>
+
+        <div onClick={() => setActiveTab('jobs')} className="cursor-pointer bg-[#141923] border border-slate-800 rounded-2xl p-5 hover:border-yellow-400/40 transition">
+          <div className="flex items-center justify-between text-slate-400 text-xs font-medium">
+            <span className="flex items-center gap-2"><Briefcase className="w-4 h-4 text-yellow-400" /> Active Job Orders</span>
+            <ArrowUpRight className="w-4 h-4 text-yellow-400" />
+          </div>
+          <p className="text-3xl font-extrabold text-yellow-400 mt-3">{activeJobs.length} Active</p>
+          <p className="text-xs text-slate-400 mt-2">{activeJobs.filter((j) => j.stage === 'Ready').length} Ready • {lowStockItems.length} Low Stock</p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <div className="lg:col-span-2 bg-[#141923] border border-slate-800 rounded-2xl p-5">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-base font-bold text-white">Sales &amp; Net Profit Analytics</h2>
+              <p className="text-xs text-slate-400">6 Months Revenue vs Net Profit (Sample Trend)</p>
+            </div>
+          </div>
+          <div className="h-60">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={MONTHLY_ANALYTICS}>
+                <defs>
+                  <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#FACC15" stopOpacity={0.45} /><stop offset="95%" stopColor="#FACC15" stopOpacity={0.0} /></linearGradient>
+                  <linearGradient id="profGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="5%" stopColor="#34D399" stopOpacity={0.35} /><stop offset="95%" stopColor="#34D399" stopOpacity={0.0} /></linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1E2534" />
+                <XAxis dataKey="month" stroke="#94A3B8" fontSize={12} />
+                <YAxis stroke="#94A3B8" fontSize={11} tickFormatter={(v) => `₹${v / 1000}k`} />
+                <Tooltip contentStyle={{ backgroundColor: '#0D1017', borderColor: '#FACC15', borderRadius: '12px', fontSize: '12px' }} formatter={(v) => formatINR(v)} />
+                <Area type="monotone" dataKey="revenue" name="Revenue" stroke="#FACC15" strokeWidth={2.5} fill="url(#revGrad)" />
+                <Area type="monotone" dataKey="profit" name="Net Profit" stroke="#34D399" strokeWidth={2} fill="url(#profGrad)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="bg-[#141923] border border-slate-800 rounded-2xl p-5 flex flex-col">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2"><AlertTriangle className="w-4 h-4 text-yellow-400" /> Low Stock</h2>
+            <button onClick={() => setActiveTab('inventory')} className="text-xs text-yellow-400 hover:underline font-semibold">Manage</button>
+          </div>
+          <div className="space-y-2.5 overflow-y-auto max-h-60 pr-1">
+            {lowStockItems.length === 0 ? (
+              <p className="text-xs text-slate-400 py-8 text-center">Sabhi items ka stock full hai!</p>
+            ) : (
+              lowStockItems.map((item) => (
+                <div key={item.id} className="flex items-center justify-between p-3 rounded-xl bg-[#0D1017] border border-slate-800">
+                  <div className="min-w-0 pr-2">
+                    <p className="text-xs font-semibold text-slate-100 truncate">{item.name}</p>
+                    <span className="text-[11px] text-slate-400">{item.stock} {item.unit} left</span>
+                  </div>
+                  <button onClick={() => setActiveTab('inventory')} className="shrink-0 text-xs px-2.5 py-1 rounded-lg border border-yellow-400/40 text-yellow-400 hover:bg-yellow-400 hover:text-black font-semibold">Restock</button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-[#141923] border border-slate-800 rounded-2xl p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-base font-bold text-white">Recent Invoices (Designer Bill / Status / Delete)</h2>
+          <button onClick={() => setActiveTab('pos')} className="text-xs px-3 py-1.5 rounded-lg bg-yellow-400 text-black font-bold hover:bg-yellow-300">+ New Bill</button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="text-slate-400 border-b border-slate-800">
+                <th className="pb-3">BILL ID</th><th className="pb-3">DATE</th><th className="pb-3">CUSTOMER</th><th className="pb-3">MODE</th><th className="pb-3 text-right">TOTAL</th><th className="pb-3 text-right">STATUS</th><th className="pb-3 text-right">ACTIONS</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-800/70">
+              {invoices.length === 0 ? (
+                <tr><td colSpan={7} className="py-8 text-center text-slate-500">Abhi koi bill save nahi hai.</td></tr>
+              ) : (
+                invoices.slice(0, 15).map((inv) => (
+                  <tr key={inv.id} className="hover:bg-slate-800/30">
+                    <td className="py-3 font-mono text-yellow-400 font-semibold">{inv.id}</td>
+                    <td className="py-3 text-slate-400">{inv.date}</td>
+                    <td className="py-3 text-slate-100 font-medium">{inv.customerName}</td>
+                    <td className="py-3 text-slate-300">{inv.paymentMode}</td>
+                    <td className="py-3 text-right font-bold text-white">{formatINR(inv.grandTotal)}</td>
+                    <td className="py-3 text-right">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${inv.status === 'PAID' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-yellow-500/20 text-yellow-300'}`}>{inv.status}</span>
+                    </td>
+                    <td className="py-3 text-right space-x-1.5 whitespace-nowrap">
+                      <button onClick={() => onViewBill(inv)} title="Open Designer Bill" className="p-1.5 rounded-lg bg-yellow-400/15 text-yellow-400 hover:bg-yellow-400 hover:text-black inline-flex"><Eye className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => onToggleInvoiceStatus(inv.id)} title="Toggle Paid/Pending" className="p-1.5 rounded-lg bg-slate-800 text-emerald-400 hover:bg-emerald-500/20 inline-flex"><CheckCircle2 className="w-3.5 h-3.5" /></button>
+                      <button onClick={() => { if (confirm(`Bill ${inv.id} delete karna hai?`)) onDeleteInvoice(inv.id); }} title="Delete Bill" className="p-1.5 rounded-lg bg-slate-800 text-red-400 hover:bg-red-500/20 inline-flex"><Trash2 className="w-3.5 h-3.5" /></button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
