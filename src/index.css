@@ -10,20 +10,32 @@
 }
 
 @media print {
-  .no-print { display: none !important; }
-  .print-only { display: block !important; }
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
   html, body {
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    width: 100% !important;
   }
   .print-modal-wrapper {
     position: static !important;
-    background: transparent !important;
+    inset: auto !important;
+    background: #ffffff !important;
     padding: 0 !important;
+    margin: 0 !important;
     overflow: visible !important;
     display: block !important;
+    width: 100% !important;
   }
   .print-sheet {
     box-shadow: none !important;

@@ -71,13 +71,16 @@ export const exportToCSV = (filename, rows) => {
 };
 
 export const openWhatsApp = (phone, text) => {
-  const clean = String(phone || '').replace(/\D/g, '');
-  if (!clean) {
-    return { ok: false, message: 'Valid WhatsApp mobile number dalein.' };
+  const clean = String(phone || '').replace(/\D/g, '').replace(/^0+/, '');
+  if (!clean || clean.length < 10) {
+    return { ok: false, message: 'Valid 10-digit WhatsApp mobile number dalein.' };
   }
   const full = clean.length === 10 ? `91${clean}` : clean;
-  window.open(`https://wa.me/${full}?text=${encodeURIComponent(text)}`, '_blank');
-  return { ok: true };
+  if (navigator.clipboard?.writeText && text) {
+    navigator.clipboard.writeText(text).catch(() => {});
+  }
+  window.open(`https://api.whatsapp.com/send?phone=${full}&text=${encodeURIComponent(text || '')}`, '_blank');
+  return { ok: true, message: 'WhatsApp open ho gaya! Send dabane par bill chala jayega (agar box khali ho toh Ctrl+V karein).' };
 };
 
 export const openEmail = (email, subject, body) => {

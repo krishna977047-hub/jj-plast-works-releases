@@ -1,6 +1,6 @@
 {
   "name": "jj-plast-works-erp",
-  "version": "3.6.0",
+  "version": "3.6.1",
   "description": "JJ Plast Works - ID Card, Lanyard, PVC Material & Job Order Desktop ERP (v3.6 Pro Billing, Day Book, Quotations, Supplier Khata & Focus Fix)",
   "author": "JJ Plast Works <kishorkriplani@gmail.com>",
   "main": "electron/main.js",

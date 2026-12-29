@@ -83,7 +83,7 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
       return;
     }
     const res = openWhatsApp(effectiveWhatsapp, buildBillText());
-    if (!res.ok) onNotify?.(res.message, 'error');
+    onNotify?.(res.message, res.ok ? 'info' : 'error');
   };
 
   const handleEmail = () => {

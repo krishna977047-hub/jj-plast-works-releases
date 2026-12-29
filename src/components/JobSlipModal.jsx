@@ -14,7 +14,7 @@ export default function JobSlipModal({ job, shopProfile, onClose, onNotify }) {
 
   const sendSlipWhatsApp = () => {
     const res = openWhatsApp(targetWa, slipText);
-    if (!res.ok) onNotify?.(res.message, 'error');
+    onNotify?.(res.message, res.ok ? 'info' : 'error');
   };
 
   const sendSlipEmail = () => {

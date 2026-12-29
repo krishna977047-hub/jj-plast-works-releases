@@ -51,7 +51,7 @@ export default function App() {
   const toastTimer = useRef(null);
   const [confirmConfig, setConfirmConfig] = useState(null);
 
-  const [appInfo, setAppInfo] = useState({ version: '3.6.0', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.6.1', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -596,7 +596,7 @@ export default function App() {
         appVersion={appInfo.version}
       />
 
-      <main className="flex-1 flex flex-col min-w-0">
+      <main className={`flex-1 flex flex-col min-w-0 ${activeDesignerBill || activeJobSlip ? 'no-print' : ''}`}>
         <header className="no-print h-16 px-6 border-b border-slate-800/80 bg-[#0D1017]/90 backdrop-blur flex items-center justify-between gap-4 sticky top-0 z-20">
           <div className="min-w-0">
             <h2 className="text-lg font-extrabold text-white truncate">{titles[activeTab]}</h2>
