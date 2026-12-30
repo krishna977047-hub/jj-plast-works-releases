@@ -1,7 +1,7 @@
 {
   "name": "jj-plast-works-erp",
-  "version": "3.7.7",
-  "description": "JJ Plast Works - 100% GST-Free Ivory-Yellow ERP v3.7.7 (Redesigned Full-Page Classic JJ Bill Book with Udyam Regn No., Fixed PDF Zoom/Margins, Separate Cash & UPI DayBook, FHD Scale)",
+  "version": "3.8.0",
+  "description": "JJ Plast Works - GST-Free ERP v3.8.0 (Real-Time Multi-Device Cloud Sync for PC #1, PC #2 & Android APK via Firebase + Capacitor 8)",
   "author": "JJ Plast Works <kishorkriplani@gmail.com>",
   "main": "electron/main.js",
   "scripts": {
@@ -10,7 +10,10 @@
     "preview": "vite preview",
     "electron:dev": "concurrently \"npm run dev\" \"wait-on http://localhost:5173 && electron .\"",
     "electron:build": "npm run build && electron-builder --win nsis",
-    "electron:publish": "npm run build && electron-builder --win nsis --publish always"
+    "electron:publish": "npm run build && electron-builder --win nsis --publish always",
+    "cap:add": "npx cap add android",
+    "cap:sync": "npm run build && npx cap sync android",
+    "android:apk": "npm run build && npx cap sync android && cd android && ./gradlew assembleDebug"
   },
   "build": {
     "appId": "com.jjplastworks.erp",
@@ -62,7 +65,10 @@
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "recharts": "^2.13.3"
+    "recharts": "^2.13.3",
+    "firebase": "^13.5.1",
+    "@capacitor/core": "^8.0.0",
+    "@capacitor/android": "^8.0.0"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.3",
@@ -73,6 +79,7 @@
     "postcss": "^8.4.49",
     "tailwindcss": "^3.4.15",
     "vite": "^5.4.11",
-    "wait-on": "^8.0.1"
+    "wait-on": "^8.0.1",
+    "@capacitor/cli": "^8.0.0"
   }
 }

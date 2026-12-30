@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import {
   Plus, Download, Upload, ShieldCheck, FileSpreadsheet, Pencil, Trash2, Save, QrCode, RefreshCw,
   Building2, Tag, User, Phone, MessageCircle, Mail, MapPin, Clock, FileText, Package, FolderOpen,
-  Lock, Unlock, X, UserPlus, Wallet, Volume2, Stamp,
+  Lock, Unlock, X, UserPlus, Wallet, Volume2, Stamp, Cloud, CloudOff, Copy, CheckCircle2, LogOut, Smartphone,
 } from 'lucide-react';
 import { formatINR, exportToCSV, getDynamicUpiQrUrl } from '../utils/format';
 import { speakHindi } from '../utils/voice';
+import { parseFirebaseConfigInput, compressImageFile, FIRESTORE_RULES_SNIPPET, detectDeviceLabel } from '../utils/cloudSync';
 
 const EMPTY_SUPPLIER = { id: '', name: '', phone: '', whatsapp: '', email: '', city: 'Jabalpur' };
 
@@ -515,43 +516,110 @@ export function SalesReports({ invoices, expenses, salesReturns = [], onNotify, 
 
 export function SettingsBackup({
   shopProfile, onUpdateProfile, fullState, onRestoreState, onResetAllData,
-  appInfo, updateStatus, onNotify, adminLocked, onToggleAdminLock,
+  appInfo, updateStatus, onNotify, adminLocked, onToggleAdminLock, cloudProps,
 }) {
   const [profile, setProfile] = useState(shopProfile);
   const [updateMsg, setUpdateMsg] = useState('');
   const [newPin, setNewPin] = useState('');
+  const [fbConfigText, setFbConfigText] = useState(() => cloudProps?.config ? JSON.stringify(cloudProps.config, null, 2) : '');
+  const [cloudEmail, setCloudEmail] = useState('');
+  const [cloudPass, setCloudPass] = useState('');
+  const [cloudBusy, setCloudBusy] = useState(false);
+  const [showRules, setShowRules] = useState(false);
 
-  const handleQrUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setProfile((p) => ({ ...p, upiQrImage: ev.target.result }));
-    reader.readAsDataURL(file);
+  const handleSaveCloudConfig = async () => {
+    const parsed = parseFirebaseConfigInput(fbConfigText);
+    if (!parsed) {
+      onNotify?.('Valid Firebase config paste karein (apiKey, authDomain, projectId hona zaroori hai).', 'error');
+      return;
+    }
+    setCloudBusy(true);
+    try {
+      await cloudProps?.onSaveConfig?.(parsed);
+      setFbConfigText(JSON.stringify(parsed, null, 2));
+      onNotify?.('Firebase config save ho gaya! Ab Email & Password se login karein.', 'success');
+    } catch (err) {
+      onNotify?.(err?.message || 'Config error.', 'error');
+    } finally {
+      setCloudBusy(false);
+    }
   };
 
-  const handleStampUpload = (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setProfile((p) => ({ ...p, stampImage: ev.target.result }));
-    reader.readAsDataURL(file);
+  const handleCloudAuth = async (isCreate = false) => {
+    if (!cloudEmail.trim() || cloudPass.length < 6) {
+      onNotify?.('Valid Shop Email aur kam se kam 6 character Password dalein.', 'error');
+      return;
+    }
+    setCloudBusy(true);
+    try {
+      if (isCreate) await cloudProps?.onSignUp?.(cloudEmail, cloudPass);
+      else await cloudProps?.onSignIn?.(cloudEmail, cloudPass);
+      setCloudPass('');
+    } catch (err) {
+      onNotify?.(err?.message || 'Login failed. Details check karein.', 'error');
+    } finally {
+      setCloudBusy(false);
+    }
   };
 
-  const handleBillLogoUpload = (e) => {
+  const handleCopyShareConfig = () => {
+    if (!cloudProps?.config) return;
+    navigator.clipboard?.writeText(JSON.stringify(cloudProps.config)).then(
+      () => onNotify?.('Cloud Config copy ho gaya! WhatsApp par khud ko bhejkar PC #2 / Android APK me paste karein.', 'success'),
+      () => onNotify?.('Copy fail hua — box se manually copy kar lein.', 'error')
+    );
+  };
+
+  const handleQrUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => setProfile((p) => ({ ...p, billLogoImage: ev.target.result }));
-    reader.readAsDataURL(file);
+    try {
+      const dataUrl = await compressImageFile(file, 520, 0.85);
+      setProfile((p) => ({ ...p, upiQrImage: dataUrl }));
+    } catch {
+      const reader = new FileReader();
+      reader.onload = (ev) => setProfile((p) => ({ ...p, upiQrImage: ev.target.result }));
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleStampUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, 520, 0.85);
+      setProfile((p) => ({ ...p, stampImage: dataUrl }));
+    } catch {
+      const reader = new FileReader();
+      reader.onload = (ev) => setProfile((p) => ({ ...p, stampImage: ev.target.result }));
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleBillLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, 520, 0.85);
+      setProfile((p) => ({ ...p, billLogoImage: dataUrl }));
+    } catch {
+      const reader = new FileReader();
+      reader.onload = (ev) => setProfile((p) => ({ ...p, billLogoImage: ev.target.result }));
+      reader.readAsDataURL(file);
+    }
   };
 
   const handleSaveProfile = (e) => {
     e.preventDefault();
-    onUpdateProfile({
+    const updated = {
       ...profile,
       nextInvoiceNumber: Math.max(1, Number(profile.nextInvoiceNumber || 1)),
       nextQuotationNumber: Math.max(1, Number(profile.nextQuotationNumber || 1)),
-    });
+    };
+    onUpdateProfile(updated);
+    if (cloudProps?.user && cloudProps?.onPushProfile) {
+      cloudProps.onPushProfile(updated).catch((err) => onNotify?.(err?.message || 'Cloud profile sync error.', 'error'));
+    }
     onNotify?.('Shop Profile, Udyam Regn No., Bill Serial & UPI QR save ho gaya!', 'success');
   };
 
@@ -743,6 +811,111 @@ export function SettingsBackup({
       </form>
 
       <div className="space-y-4">
+        {/* Multi-Device Cloud Sync (PC #1 + PC #2 + Android APK) */}
+        <div className="bg-white shadow-sm border-2 border-emerald-400 rounded-2xl p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-black text-emerald-900 flex items-center gap-1.5">
+              {cloudProps?.status === 'synced' ? <Cloud className="w-4 h-4 text-emerald-600" /> : <CloudOff className="w-4 h-4 text-stone-500" />}
+              Cloud Live Sync (PC #1 + PC #2 + Android APK)
+            </h2>
+            <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-extrabold ${
+              cloudProps?.status === 'synced'
+                ? 'bg-emerald-100 text-emerald-800'
+                : cloudProps?.status === 'syncing'
+                  ? 'bg-amber-100 text-amber-900'
+                  : cloudProps?.status === 'error'
+                    ? 'bg-red-100 text-red-700'
+                    : 'bg-stone-100 text-stone-600'
+            }`}>
+              {cloudProps?.status === 'synced' ? 'LIVE SYNCED' : cloudProps?.status === 'syncing' ? 'SYNCING...' : cloudProps?.status === 'error' ? 'SYNC ERROR' : (cloudProps?.config ? 'LOGGED OUT' : 'SETUP PENDING')}
+            </span>
+          </div>
+          <p className="text-xs text-stone-600 leading-relaxed">
+            Kahin se bhi <strong>Android APK</strong> ya <strong>Dusre PC</strong> se entry karein — saare devices apne aap real-time update ho jayenge. Device: <strong className="text-stone-900">{detectDeviceLabel()}</strong>
+          </p>
+
+          {/* Step 1: Firebase Config */}
+          <div className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-black uppercase text-stone-700">Step 1: Firebase Config (PC #1, PC #2 &amp; APK me same paste karein)</span>
+              <button type="button" onClick={() => setShowRules((v) => !v)} className="text-[10px] text-emerald-700 font-bold hover:underline">
+                {showRules ? 'Hide Rules' : 'Firestore Rules'}
+              </button>
+            </div>
+            <textarea
+              rows={3}
+              value={fbConfigText}
+              onChange={(e) => setFbConfigText(e.target.value)}
+              placeholder='Paste Firebase firebaseConfig JSON ya JS code snippet yahan...'
+              className="w-full bg-white border border-amber-200 rounded-lg p-2 text-[10.5px] font-mono text-stone-800 outline-none focus:border-emerald-500"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" disabled={cloudBusy} onClick={handleSaveCloudConfig} className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-stone-950 font-extrabold text-xs">
+                Save Firebase Config
+              </button>
+              {cloudProps?.config && (
+                <button type="button" onClick={handleCopyShareConfig} className="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-stone-800 font-bold text-xs flex items-center gap-1">
+                  <Copy className="w-3 h-3" /> Copy for PC #2 / Phone
+                </button>
+              )}
+            </div>
+            {showRules && (
+              <div className="space-y-1 pt-1">
+                <p className="text-[10px] text-stone-600">Firebase Console → Firestore Database → Rules me ye paste karke Publish karein:</p>
+                <pre className="bg-stone-900 text-amber-200 p-2 rounded-lg text-[9.5px] overflow-x-auto">{FIRESTORE_RULES_SNIPPET}</pre>
+              </div>
+            )}
+          </div>
+
+          {/* Step 2: Login / Connected Panel */}
+          {cloudProps?.user ? (
+            <div className="bg-emerald-50 border border-emerald-300 rounded-xl p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <p className="font-extrabold text-emerald-900 flex items-center gap-1 truncate"><CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> {cloudProps.user.email}</p>
+                  <p className="text-[10px] text-emerald-800 mt-0.5">{cloudProps.message || 'Real-time 2-way sync active hai.'}</p>
+                </div>
+                <button type="button" onClick={() => cloudProps?.onSignOut?.()} className="px-2.5 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 font-bold text-[11px] flex items-center gap-1 shrink-0">
+                  <LogOut className="w-3 h-3" /> Logout
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={cloudBusy} onClick={async () => { setCloudBusy(true); try { await cloudProps?.onUploadLocal?.(); } finally { setCloudBusy(false); } }} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px]">
+                  Upload This Device Data → Cloud
+                </button>
+                <button type="button" disabled={cloudBusy} onClick={async () => { setCloudBusy(true); try { await cloudProps?.onPullCloud?.(); } finally { setCloudBusy(false); } }} className="px-3 py-1.5 rounded-lg bg-white border border-emerald-400 text-emerald-900 font-extrabold text-[11px] flex items-center gap-1">
+                  <RefreshCw className="w-3 h-3" /> Pull From Cloud
+                </button>
+              </div>
+              <p className="text-[10px] text-stone-600">
+                Pehli baar <strong>PC #1</strong> se <em>Upload This Device Data</em> dabayein. Phir <strong>PC #2</strong> aur <strong>Android APK</strong> me sirf same Email/Password se Login karein — saara data apne aap aa jayega!
+              </p>
+            </div>
+          ) : (
+            <div className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-3 space-y-2">
+              <span className="text-[10px] font-black uppercase text-stone-700 block">Step 2: Shop Login (Same Email &amp; Password har device par)</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="email" value={cloudEmail} onChange={(e) => setCloudEmail(e.target.value)} placeholder="Shop Sync Email" className="bg-white border border-amber-200 rounded-lg px-2.5 py-2 text-xs text-stone-900" />
+                <input type="password" value={cloudPass} onChange={(e) => setCloudPass(e.target.value)} placeholder="Password (6+ chars)" className="bg-white border border-amber-200 rounded-lg px-2.5 py-2 text-xs text-stone-900" />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" disabled={cloudBusy || !cloudProps?.config} onClick={() => handleCloudAuth(false)} className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-extrabold text-xs">
+                  Login &amp; Sync
+                </button>
+                <button type="button" disabled={cloudBusy || !cloudProps?.config} onClick={() => handleCloudAuth(true)} className="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-extrabold text-xs">
+                  Create Shop Account (1st Time)
+                </button>
+              </div>
+              {cloudProps?.message && <p className="text-[10px] text-amber-800 font-semibold">{cloudProps.message}</p>}
+            </div>
+          )}
+
+          <p className="text-[10px] text-stone-500 flex items-center gap-1">
+            <Smartphone className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+            GitHub par tag push karte hi <strong>JJ-Plast-Works-ERP-v{appInfo?.version || '3.8.0'}.apk</strong> automatically compile hokar Releases me milega!
+          </p>
+        </div>
+
         {/* Auto Daily Backup + Manual Backup */}
         <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-5 space-y-3">
           <h2 className="text-sm font-extrabold text-stone-900">Auto Daily Backup (15 Days) &amp; Restore</h2>
@@ -833,7 +1006,7 @@ export function SettingsBackup({
         <div className="bg-white shadow-sm border border-amber-300 rounded-2xl p-5 space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-amber-700">App Version &amp; Auto-Update</h2>
-            <span className="text-xs font-mono font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.7.7'}</span>
+            <span className="text-xs font-mono font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.8.0'}</span>
           </div>
           <div className="flex flex-wrap gap-2 items-center">
             <button onClick={handleCheckUpdates} className="px-4 py-2 rounded-xl bg-[#FFFDF5] border border-amber-300 hover:bg-amber-400 hover:text-black text-amber-700 font-bold text-xs flex items-center gap-1.5 transition">

@@ -825,7 +825,7 @@ export default function DayBook({
       {/* Transaction Full Detail & Universal Edit Popup Modal */}
       {selectedEntry && (
         <div className="no-print fixed inset-0 bg-stone-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => { setSelectedEntry(null); setEditState(null); }}>
-          <div className="bg-white border-2 border-amber-400 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="bg-white border-2 border-amber-400 rounded-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto shadow-2xl" onClick={(e) => e.stopPropagation()}>
             {/* Popup Header */}
             <div className="bg-[#FAF3DC] border-b border-amber-200 px-5 py-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1021,7 +1021,7 @@ export default function DayBook({
       {/* Quick Add Expense (OUT) Modal */}
       {showAddExpense && (
         <div className="no-print fixed inset-0 bg-stone-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowAddExpense(false)}>
-          <form onSubmit={handleQuickExpenseSubmit} onClick={(e) => e.stopPropagation()} className="bg-white border-2 border-red-400 rounded-2xl p-6 w-full max-w-sm space-y-3 shadow-2xl">
+          <form onSubmit={handleQuickExpenseSubmit} onClick={(e) => e.stopPropagation()} className="bg-white border-2 border-red-400 rounded-2xl p-5 w-full max-w-sm max-h-[92vh] overflow-y-auto space-y-3 shadow-2xl">
             <div className="flex justify-between items-center">
               <h3 className="text-sm font-black text-red-700 flex items-center gap-1.5"><ArrowUpRight className="w-4 h-4" /> Add Daily Expense (Kharch / OUT)</h3>
               <button type="button" onClick={() => setShowAddExpense(false)}><X className="w-4 h-4 text-stone-500" /></button>
@@ -1061,7 +1061,7 @@ export default function DayBook({
       {/* Quick Add Jama (IN) Modal */}
       {showAddJama && (
         <div className="no-print fixed inset-0 bg-stone-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4" onClick={() => setShowAddJama(false)}>
-          <form onSubmit={handleQuickJamaSubmit} onClick={(e) => e.stopPropagation()} className="bg-white border-2 border-emerald-500 rounded-2xl p-6 w-full max-w-sm space-y-3 shadow-2xl">
+          <form onSubmit={handleQuickJamaSubmit} onClick={(e) => e.stopPropagation()} className="bg-white border-2 border-emerald-500 rounded-2xl p-5 w-full max-w-sm max-h-[92vh] overflow-y-auto space-y-3 shadow-2xl">
             <div className="flex justify-between items-center">
               <h3 className="text-sm font-black text-emerald-800 flex items-center gap-1.5"><ArrowDownLeft className="w-4 h-4" /> Add New Jama (Paisa Aaya / IN)</h3>
               <button type="button" onClick={() => setShowAddJama(false)}><X className="w-4 h-4 text-stone-500" /></button>

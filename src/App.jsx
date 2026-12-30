@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Search, Plus, X, FileSpreadsheet, Lock, Unlock, Volume2, VolumeX } from 'lucide-react';
+import { Search, Plus, X, FileSpreadsheet, Lock, Unlock, Volume2, VolumeX, Menu, Cloud, CloudOff } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import DesignerInvoiceModal from './components/DesignerInvoiceModal';
 import JobSlipModal from './components/JobSlipModal';
@@ -22,6 +22,11 @@ import {
 } from './data/initialData';
 import { formatSerialId } from './utils/format';
 import { speakHindi, triggerDesktopAlert } from './utils/voice';
+import {
+  SYNC_COLLECTIONS, loadSavedCloudConfig, saveCloudConfigLocal, initFirebaseClient, resetFirebaseClient,
+  watchCloudAuth, cloudSignIn, cloudSignUp, cloudSignOut, subscribeToShop, makeRecordMap,
+  pushDoc, removeDoc, pushMeta, splitProfileForCloud, uploadFullStateToCloud, pullFullStateFromCloud,
+} from './utils/cloudSync';
 
 const STORAGE_KEY = 'jj_plast_works_erp_v32';
 const LEGACY_KEYS = ['jj_plast_works_erp_v31', 'jj_plast_works_erp_v30', 'jj_plast_works_erp_v26', 'jj_plast_works_erp_v25'];
@@ -56,11 +61,26 @@ export default function App() {
   const [confirmConfig, setConfirmConfig] = useState(null);
   const lastAlertKeyRef = useRef('');
 
-  const [appInfo, setAppInfo] = useState({ version: '3.7.7', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.8.0', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
   const [spotlightQuery, setSpotlightQuery] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Cloud Sync state (PC #1 + PC #2 + Android APK)
+  const [cloudConfig, setCloudConfig] = useState(() => loadSavedCloudConfig());
+  const [cloudUser, setCloudUser] = useState(null);
+  const [cloudStatus, setCloudStatus] = useState('off'); // 'off' | 'syncing' | 'synced' | 'error'
+  const [cloudMessage, setCloudMessage] = useState('');
+  const cloudReadyRef = useRef(false);
+  const cloudUnsubsRef = useRef(null);
+  const applyingRemoteRef = useRef(false);
+  const lastCloudMapsRef = useRef({});
+  const lastCloudProfileJsonRef = useRef('');
+  const lastCloudBrandingJsonRef = useRef('');
+  const lastCloudRatesJsonRef = useRef('');
+  const isElectronEnv = Boolean(typeof window !== 'undefined' && window.jjPlastAPI?.isElectron);
 
   const notify = (message, type = 'success') => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -123,6 +143,10 @@ export default function App() {
         }
       }
       if (saved) {
+        if (saved.cloudConfig && saved.cloudConfig.apiKey) {
+          saveCloudConfigLocal(saved.cloudConfig);
+          setCloudConfig(saved.cloudConfig);
+        }
         if (saved.shopProfile) {
           const merged = { ...DEFAULT_SHOP_PROFILE, ...saved.shopProfile };
           setShopProfile(merged);
@@ -166,12 +190,291 @@ export default function App() {
   useEffect(() => {
     if (!loaded) return;
     const payload = {
-      shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates,
+      shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates, cloudConfig,
       cleanResetV35Done: true,
     };
     if (window.jjPlastAPI?.saveDB) window.jjPlastAPI.saveDB(payload);
     else localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  }, [shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates, loaded]);
+  }, [shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates, cloudConfig, loaded]);
+
+  // Helper to apply pulled cloud collection safely without triggering echo write-back
+  const collectionSetters = {
+    items: setItems,
+    customers: setCustomers,
+    invoices: setInvoices,
+    quotations: setQuotations,
+    salesReturns: setSalesReturns,
+    suppliers: setSuppliers,
+    jobOrders: setJobOrders,
+    expenses: setExpenses,
+    directCashIns: setDirectCashIns,
+  };
+
+  const applyRemoteSnapshotState = (colName, list) => {
+    lastCloudMapsRef.current[colName] = makeRecordMap(list);
+    applyingRemoteRef.current = true;
+    const setter = collectionSetters[colName];
+    if (setter) setter(list);
+    setTimeout(() => { applyingRemoteRef.current = false; }, 120);
+  };
+
+  // Initialize Firebase when cloudConfig exists
+  useEffect(() => {
+    if (!loaded || !cloudConfig) {
+      setCloudUser(null);
+      setCloudStatus('off');
+      cloudReadyRef.current = false;
+      return;
+    }
+    let unsubAuth = () => {};
+    let cancelled = false;
+    (async () => {
+      try {
+        await initFirebaseClient(cloudConfig);
+        if (cancelled) return;
+        unsubAuth = watchCloudAuth((u) => {
+          setCloudUser(u || null);
+          if (!u) {
+            setCloudStatus('off');
+            cloudReadyRef.current = false;
+            cloudUnsubsRef.current?.();
+            cloudUnsubsRef.current = null;
+          }
+        });
+      } catch (err) {
+        if (!cancelled) {
+          setCloudStatus('error');
+          setCloudMessage(err?.message || 'Firebase init error.');
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      unsubAuth();
+    };
+  }, [loaded, cloudConfig]);
+
+  // Subscribe to real-time Firestore updates once logged in
+  useEffect(() => {
+    if (!loaded || !cloudUser) return;
+    setCloudStatus('syncing');
+    setCloudMessage('Cloud se connect ho raha hai...');
+    cloudReadyRef.current = false;
+
+    const unsub = subscribeToShop(cloudUser.uid, {
+      onCollection: (colName, list) => {
+        // Avoid overwriting PC #1 local data when cloud is still completely empty on first link
+        if (!cloudReadyRef.current && list.length === 0) {
+          lastCloudMapsRef.current[colName] = new Map();
+          return;
+        }
+        applyRemoteSnapshotState(colName, list);
+      },
+      onMeta: (metaKey, data) => {
+        if (!data) {
+          if (metaKey === 'profile') lastCloudProfileJsonRef.current = '';
+          if (metaKey === 'branding') lastCloudBrandingJsonRef.current = '';
+          if (metaKey === 'partyRates') lastCloudRatesJsonRef.current = '';
+          return;
+        }
+        applyingRemoteRef.current = true;
+        if (metaKey === 'profile') {
+          const clean = { ...data };
+          delete clean._updatedAt;
+          lastCloudProfileJsonRef.current = JSON.stringify(clean);
+          setShopProfile((prev) => ({ ...prev, ...clean }));
+        } else if (metaKey === 'branding') {
+          const clean = { ...data };
+          delete clean._updatedAt;
+          lastCloudBrandingJsonRef.current = JSON.stringify(clean);
+          setShopProfile((prev) => ({ ...prev, ...clean }));
+        } else if (metaKey === 'partyRates') {
+          const rates = data.rates || {};
+          lastCloudRatesJsonRef.current = JSON.stringify(rates);
+          setPartyRates(rates);
+        }
+        setTimeout(() => { applyingRemoteRef.current = false; }, 120);
+      },
+      onInitialReady: () => {
+        cloudReadyRef.current = true;
+        setCloudStatus('synced');
+        setCloudMessage(`Live sync active • ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
+      },
+      onError: (err) => {
+        setCloudStatus('error');
+        setCloudMessage(err?.message || 'Firestore permission/network error.');
+      },
+    });
+    cloudUnsubsRef.current = unsub;
+    return () => {
+      unsub?.();
+      cloudUnsubsRef.current = null;
+      cloudReadyRef.current = false;
+    };
+  }, [loaded, cloudUser]);
+
+  // Diff & push record-by-record local changes to Firestore (prevents multi-device overwrites!)
+  useEffect(() => {
+    if (!loaded || !cloudUser || !cloudReadyRef.current || applyingRemoteRef.current) return;
+    const allLocal = { items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns };
+    const tasks = [];
+
+    SYNC_COLLECTIONS.forEach((colName) => {
+      const prevMap = lastCloudMapsRef.current[colName];
+      if (!prevMap) return; // Never push before initial cloud snapshot arrived
+      const currArr = allLocal[colName] || [];
+      const currMap = makeRecordMap(currArr);
+
+      // Added or updated docs
+      currArr.forEach((item) => {
+        if (!item?.id) return;
+        const key = String(item.id).replaceAll('/', '__').replaceAll('\\', '__').replaceAll('#', '_');
+        const nextJson = currMap.get(key);
+        if (prevMap.get(key) !== nextJson) {
+          tasks.push(pushDoc(cloudUser.uid, colName, item));
+        }
+      });
+
+      // Deleted docs
+      prevMap.forEach((_val, oldKey) => {
+        if (!currMap.has(oldKey)) {
+          tasks.push(removeDoc(cloudUser.uid, colName, oldKey));
+        }
+      });
+
+      lastCloudMapsRef.current[colName] = currMap;
+    });
+
+    if (tasks.length > 0) {
+      setCloudStatus('syncing');
+      Promise.all(tasks)
+        .then(() => {
+          setCloudStatus('synced');
+          setCloudMessage(`Synced ${tasks.length} change(s) • ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
+        })
+        .catch((err) => {
+          setCloudStatus('error');
+          setCloudMessage(err?.message || 'Sync write failed.');
+        });
+    }
+  }, [loaded, cloudUser, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns]);
+
+  // Push shopProfile & branding changes (separate docs so images stay lightweight)
+  useEffect(() => {
+    if (!loaded || !cloudUser || !cloudReadyRef.current || applyingRemoteRef.current) return;
+    const { profile, branding } = splitProfileForCloud(shopProfile);
+    const profJson = JSON.stringify(profile);
+    const brandJson = JSON.stringify(branding);
+    const ops = [];
+    if (lastCloudProfileJsonRef.current && profJson !== lastCloudProfileJsonRef.current) {
+      lastCloudProfileJsonRef.current = profJson;
+      ops.push(pushMeta(cloudUser.uid, 'profile', profile));
+    }
+    if (brandJson.length < 900000 && brandJson !== lastCloudBrandingJsonRef.current && lastCloudBrandingJsonRef.current !== '') {
+      lastCloudBrandingJsonRef.current = brandJson;
+      ops.push(pushMeta(cloudUser.uid, 'branding', branding));
+    }
+    if (ops.length > 0) {
+      Promise.all(ops).catch((err) => setCloudMessage(err?.message || 'Profile sync error.'));
+    }
+  }, [loaded, cloudUser, shopProfile]);
+
+  // Push partyRates changes
+  useEffect(() => {
+    if (!loaded || !cloudUser || !cloudReadyRef.current || applyingRemoteRef.current) return;
+    const rJson = JSON.stringify(partyRates || {});
+    if (lastCloudRatesJsonRef.current && rJson !== lastCloudRatesJsonRef.current) {
+      lastCloudRatesJsonRef.current = rJson;
+      pushMeta(cloudUser.uid, 'partyRates', { rates: partyRates || {} }).catch(() => {});
+    }
+  }, [loaded, cloudUser, partyRates]);
+
+  const cloudProps = {
+    config: cloudConfig,
+    user: cloudUser,
+    status: cloudStatus,
+    message: cloudMessage,
+    onSaveConfig: async (cfg) => {
+      await resetFirebaseClient();
+      saveCloudConfigLocal(cfg);
+      setCloudConfig(cfg);
+      setCloudUser(null);
+      setCloudMessage('Firebase config save ho gaya — ab Login karein.');
+    },
+    onSignIn: async (email, pass) => {
+      await initFirebaseClient(cloudConfig);
+      await cloudSignIn(email, pass);
+      notify('Cloud Sync login successful! Live sync shuru.', 'success');
+    },
+    onSignUp: async (email, pass) => {
+      await initFirebaseClient(cloudConfig);
+      await cloudSignUp(email, pass);
+      notify('Shop Cloud Account ban gaya! Ab "Upload This Device Data → Cloud" dabayein.', 'success');
+    },
+    onSignOut: async () => {
+      await cloudSignOut();
+      notify('Cloud Sync disconnected.', 'info');
+    },
+    onPushProfile: async (updatedProfile) => {
+      if (!cloudUser) return;
+      const { profile, branding } = splitProfileForCloud(updatedProfile || shopProfile);
+      await pushMeta(cloudUser.uid, 'profile', profile);
+      lastCloudProfileJsonRef.current = JSON.stringify(profile);
+      const brandJson = JSON.stringify(branding);
+      if (brandJson.length < 900000) {
+        await pushMeta(cloudUser.uid, 'branding', branding);
+        lastCloudBrandingJsonRef.current = brandJson;
+      }
+    },
+    onUploadLocal: async () => {
+      if (!cloudUser) return;
+      try {
+        setCloudStatus('syncing');
+        const res = await uploadFullStateToCloud(cloudUser.uid, {
+          shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates,
+        });
+        // Prime local cache maps so next local edit only sends diffs
+        SYNC_COLLECTIONS.forEach((colName) => {
+          const mapObj = { items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns };
+          lastCloudMapsRef.current[colName] = makeRecordMap(mapObj[colName] || []);
+        });
+        const { profile, branding } = splitProfileForCloud(shopProfile);
+        lastCloudProfileJsonRef.current = JSON.stringify(profile);
+        lastCloudBrandingJsonRef.current = JSON.stringify(branding);
+        lastCloudRatesJsonRef.current = JSON.stringify(partyRates || {});
+        cloudReadyRef.current = true;
+        setCloudStatus('synced');
+        setCloudMessage(`Uploaded ${res.count} records to Cloud!`);
+        notify(`PC ka poora data (${res.count} records) Cloud par upload ho gaya!`, 'success');
+      } catch (err) {
+        setCloudStatus('error');
+        setCloudMessage(err?.message || 'Upload failed.');
+        notify(err?.message || 'Upload fail hua.', 'error');
+      }
+    },
+    onPullCloud: async () => {
+      if (!cloudUser) return;
+      try {
+        setCloudStatus('syncing');
+        const data = await pullFullStateFromCloud(cloudUser.uid);
+        SYNC_COLLECTIONS.forEach((colName) => {
+          if (data[colName]) applyRemoteSnapshotState(colName, data[colName]);
+        });
+        applyingRemoteRef.current = true;
+        if (data.profile || data.branding) {
+          setShopProfile((prev) => ({ ...prev, ...(data.profile || {}), ...(data.branding || {}) }));
+        }
+        if (data.partyRates) setPartyRates(data.partyRates);
+        setTimeout(() => { applyingRemoteRef.current = false; }, 120);
+        setCloudStatus('synced');
+        setCloudMessage(`Pulled latest data • ${new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}`);
+        notify('Cloud se latest data pull ho gaya!', 'success');
+      } catch (err) {
+        setCloudStatus('error');
+        notify(err?.message || 'Pull fail hua.', 'error');
+      }
+    },
+  };
 
   // Hindi Voice Reminder & Windows Notification Scheduler (checks every 45s)
   useEffect(() => {
@@ -641,38 +944,71 @@ export default function App() {
         activeJobsCount={activeJobsCount}
         openQuotesCount={openQuotesCount}
         appVersion={appInfo.version}
+        mobileOpen={mobileMenuOpen}
+        onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
       <main className={`flex-1 flex flex-col min-w-0 ${activeDesignerBill || activeJobSlip || rateListOpen ? 'no-print' : ''}`}>
-        <header className="no-print h-16 px-6 border-b border-amber-200 bg-[#FFFDF5]/95 backdrop-blur flex items-center justify-between gap-4 sticky top-0 z-20">
-          <div className="min-w-0">
-            <h2 className="text-lg font-black text-stone-900 truncate">{titles[activeTab]}</h2>
-            <p className="text-[11px] text-stone-500 font-medium">
-              {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })} • <span className="text-emerald-700 font-bold">Shop Open</span>
-            </p>
+        <header className="no-print safe-top min-h-16 px-3 sm:px-6 py-2 border-b border-amber-200 bg-[#FFFDF5]/95 backdrop-blur flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-20">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-2 rounded-xl bg-amber-100 border border-amber-300 text-stone-900 shrink-0"
+              aria-label="Open Menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-lg font-black text-stone-900 truncate">{titles[activeTab]}</h2>
+              <p className="hidden sm:block text-[11px] text-stone-500 font-medium truncate">
+                {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })} • <span className="text-emerald-700 font-bold">Shop Open</span>
+              </p>
+            </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button onClick={() => setSpotlightOpen(true)} className="hidden lg:flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs text-stone-500 w-44 justify-between shadow-sm">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('settings')}
+              title={cloudMessage || 'Cloud Sync Settings (PC + Android APK)'}
+              className={`px-2.5 py-1.5 sm:py-2 rounded-xl border text-[10px] sm:text-[11px] font-extrabold flex items-center gap-1 ${
+                cloudStatus === 'synced'
+                  ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                  : cloudStatus === 'syncing'
+                    ? 'bg-amber-100 border-amber-300 text-amber-900'
+                    : cloudStatus === 'error'
+                      ? 'bg-red-50 border-red-300 text-red-700'
+                      : 'bg-white border-amber-200 text-stone-500'
+              }`}
+            >
+              {cloudStatus === 'synced' ? <Cloud className="w-3.5 h-3.5" /> : <CloudOff className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">
+                {cloudStatus === 'synced' ? 'Live' : cloudStatus === 'syncing' ? 'Sync...' : cloudStatus === 'error' ? 'Error' : 'Cloud'}
+              </span>
+            </button>
+            <button onClick={() => setSpotlightOpen(true)} className="hidden xl:flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs text-stone-500 w-40 justify-between shadow-sm">
               <span className="flex items-center gap-1.5"><Search className="w-3.5 h-3.5 text-amber-600" /> Search...</span>
               <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-[#FAF3DC] text-stone-700 font-mono">Ctrl+K</kbd>
             </button>
-            <select
-              value={shopProfile.displayZoom || 'auto'}
-              onChange={(e) => {
-                const val = e.target.value;
-                setShopProfile((p) => ({ ...p, displayZoom: val }));
-                notify(`Display Scale set to ${val === 'auto' ? 'Auto FHD' : `${Math.round(Number(val) * 100)}%`}`, 'info');
-              }}
-              title="Screen Size / FHD Scaling (1920x1080 view on 1366x768 monitor)"
-              className="px-2 py-2 rounded-xl bg-white border border-amber-200 text-[11px] font-extrabold text-stone-700 outline-none cursor-pointer"
-            >
-              <option value="auto">FHD Auto (75%)</option>
-              <option value="0.71">FHD 1920 (71%)</option>
-              <option value="0.72">FHD Wide (72%)</option>
-              <option value="0.80">Compact (80%)</option>
-              <option value="0.90">Medium (90%)</option>
-              <option value="1">Normal (100%)</option>
-            </select>
+            {isElectronEnv && (
+              <select
+                value={shopProfile.displayZoom || 'auto'}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setShopProfile((p) => ({ ...p, displayZoom: val }));
+                  notify(`Display Scale set to ${val === 'auto' ? 'Auto FHD' : `${Math.round(Number(val) * 100)}%`}`, 'info');
+                }}
+                title="Screen Size / FHD Scaling (1920x1080 view on 1366x768 monitor)"
+                className="hidden md:block px-2 py-2 rounded-xl bg-white border border-amber-200 text-[11px] font-extrabold text-stone-700 outline-none cursor-pointer"
+              >
+                <option value="auto">FHD Auto (75%)</option>
+                <option value="0.71">FHD 1920 (71%)</option>
+                <option value="0.72">FHD Wide (72%)</option>
+                <option value="0.80">Compact (80%)</option>
+                <option value="0.90">Medium (90%)</option>
+                <option value="1">Normal (100%)</option>
+              </select>
+            )}
             <button
               onClick={() => {
                 const next = shopProfile.voiceEnabled === false;
@@ -701,16 +1037,16 @@ export default function App() {
                 {adminLocked ? <><Lock className="w-3.5 h-3.5" /> Locked</> : <><Unlock className="w-3.5 h-3.5" /> Admin</>}
               </button>
             )}
-            <button onClick={() => setActiveTab('excel')} className="px-3 py-2 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 hover:bg-emerald-600 hover:text-white font-extrabold text-xs flex items-center gap-1.5">
+            <button onClick={() => setActiveTab('excel')} className="hidden sm:flex px-3 py-2 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 hover:bg-emerald-600 hover:text-white font-extrabold text-xs items-center gap-1.5">
               <FileSpreadsheet className="w-4 h-4" /> Party List
             </button>
             <button onClick={() => { setEditingDoc(null); setActiveTab('pos'); }} className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-black text-xs flex items-center gap-1.5 shadow-sm border border-amber-500/40">
-              <Plus className="w-4 h-4" /> NEW BILL [F1]
+              <Plus className="w-4 h-4" /> <span className="hidden sm:inline">NEW BILL [F1]</span><span className="sm:hidden">Bill</span>
             </button>
           </div>
         </header>
 
-        <div className="p-6 flex-1">
+        <div className="p-3 sm:p-6 flex-1 safe-bottom">
           {activeTab === 'dashboard' && (
             <Dashboard
               invoices={invoices}
@@ -916,6 +1252,7 @@ export default function App() {
               onNotify={notify}
               adminLocked={adminLocked}
               onToggleAdminLock={handleToggleAdminLock}
+              cloudProps={cloudProps}
             />
           )}
           {activeTab === 'about' && (

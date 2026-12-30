@@ -383,7 +383,7 @@ export default function KhataBook({
       {/* Hisaab Clear Modal */}
       {showClearModal && selected && (
         <div className="fixed inset-0 bg-stone-950/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <form onSubmit={submitClear} className="bg-white border-2 border-emerald-500 rounded-2xl p-6 w-full max-w-sm space-y-3 shadow-2xl">
+          <form onSubmit={submitClear} className="bg-white border-2 border-emerald-500 rounded-2xl p-5 w-full max-w-sm max-h-[92vh] overflow-y-auto space-y-3 shadow-2xl">
             <div className="flex justify-between items-center"><h3 className="text-sm font-extrabold text-emerald-800">Hisaab Clear (Full Settlement ₹0)</h3><button type="button" onClick={() => setShowClearModal(false)}><X className="w-4 h-4 text-stone-500" /></button></div>
             <p className="text-xs text-stone-600">Total Pending: <strong className="text-amber-700">{formatINR(totals.due)}</strong></p>
             <div><label className="text-[10px] text-stone-500 block mb-1">Final Cash / UPI Received (₹)</label><input autoFocus required type="number" min="0" value={clearForm.received} onChange={(e) => setClearForm({ ...clearForm, received: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-300 rounded-xl px-3 py-2 text-sm text-emerald-700 font-extrabold" /></div>

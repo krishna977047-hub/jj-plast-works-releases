@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   LayoutDashboard, ShoppingCart, FileText, FileSpreadsheet, Briefcase, Package, BookOpen,
-  Wallet, Truck, FileBarChart2, Settings, IdCard, ShieldCheck, Info, MapPin, Phone, MessageCircle, Mail,
+  Wallet, Truck, FileBarChart2, Settings, IdCard, ShieldCheck, Info, MapPin, Phone, MessageCircle, Mail, X,
 } from 'lucide-react';
 
 const MENU = [
@@ -19,12 +19,21 @@ const MENU = [
   { id: 'about', label: 'About JJ Plast', icon: Info },
 ];
 
-export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStockCount, activeJobsCount, openQuotesCount, appVersion }) {
+export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStockCount, activeJobsCount, openQuotesCount, appVersion, mobileOpen = false, onCloseMobile }) {
   return (
-    <aside className="no-print w-64 shrink-0 bg-[#FAF3DC] border-r border-amber-200 flex flex-col justify-between min-h-screen select-none">
-      <div>
-        <div className="p-4 border-b border-amber-200 bg-gradient-to-br from-amber-100/80 to-[#FAF3DC]">
-          <div className="flex items-center gap-3 mb-2">
+    <>
+      {mobileOpen && (
+        <div
+          className="no-print fixed inset-0 bg-stone-950/50 backdrop-blur-[1px] z-40 lg:hidden"
+          onClick={onCloseMobile}
+        />
+      )}
+      <aside className={`no-print fixed lg:static inset-y-0 left-0 z-50 w-64 shrink-0 bg-[#FAF3DC] border-r border-amber-200 flex flex-col justify-between min-h-screen max-h-screen lg:max-h-none overflow-y-auto select-none transition-transform duration-200 safe-top safe-bottom ${
+        mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'
+      }`}>
+        <div>
+          <div className="p-4 border-b border-amber-200 bg-gradient-to-br from-amber-100/80 to-[#FAF3DC]">
+            <div className="flex items-center gap-3 mb-2">
             <div className="w-10 h-10 rounded-xl bg-amber-400 border border-amber-500 flex items-center justify-center text-stone-950 shrink-0 shadow-sm">
               <IdCard className="w-5 h-5" />
             </div>
@@ -32,6 +41,14 @@ export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStock
               <h1 className="text-sm font-black tracking-wide text-stone-950 leading-tight truncate">{shopProfile.name}</h1>
               <p className="text-[10px] text-amber-900 font-semibold truncate">{shopProfile.tagline}</p>
             </div>
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              className="lg:hidden p-1.5 rounded-lg bg-white/80 border border-amber-300 text-stone-700 shrink-0"
+              aria-label="Close Menu"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
           <div className="mt-1.5 text-[10px] text-stone-600 space-y-0.5 leading-snug">
             <p className="flex items-start gap-1.5">
@@ -64,7 +81,7 @@ export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStock
             return (
               <button
                 key={item.id}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => { setActiveTab(item.id); onCloseMobile?.(); }}
                 className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold transition-all ${
                   isActive
                     ? 'bg-amber-400 text-stone-950 font-extrabold shadow-sm border border-amber-500/60'
@@ -120,5 +137,6 @@ export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStock
         </div>
       </div>
     </aside>
+    </>
   );
 }
