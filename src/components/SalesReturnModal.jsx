@@ -27,8 +27,7 @@ export default function SalesReturnModal({ invoice, onSubmitReturn, onClose }) {
     .filter((it) => it.returnQty > 0);
 
   const subReturn = returnedItems.reduce((s, it) => s + it.returnTotal, 0);
-  const gstReturn = invoice.gstEnabled ? Math.round((subReturn * Number(invoice.gstRate || 0)) / 100) : 0;
-  const totalCredit = subReturn + gstReturn;
+  const totalCredit = subReturn;
 
   const handleConfirm = (e) => {
     e.preventDefault();
@@ -42,7 +41,6 @@ export default function SalesReturnModal({ invoice, onSubmitReturn, onClose }) {
       reason,
       items: returnedItems,
       subtotal: subReturn,
-      gstAmount: gstReturn,
       totalCredit,
     });
     onClose();
@@ -104,7 +102,7 @@ export default function SalesReturnModal({ invoice, onSubmitReturn, onClose }) {
 
         <div className="bg-amber-50 border border-amber-300 rounded-xl p-3 flex justify-between items-center text-xs">
           <div>
-            <p className="text-stone-700">Credit Note Total {invoice.gstEnabled ? `(incl. ${invoice.gstRate}% GST)` : ''}</p>
+            <p className="text-stone-700">Credit Note Total</p>
             <p className="text-[10px] text-emerald-700">Stock automatically wapas Inventory me jud jayega!</p>
           </div>
           <p className="text-xl font-black text-amber-700">{formatINR(totalCredit)}</p>

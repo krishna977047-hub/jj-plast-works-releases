@@ -310,11 +310,24 @@ ipcMain.handle('pdf:save', async (_e, { filename, pageSize }) => {
     restoreWindowFocus();
     if (!filePath) return { ok: false, cancelled: true };
 
-    const pdfBuffer = await mainWindow.webContents.printToPDF({
-      printBackground: true,
-      pageSize: pageSize === 'A5' ? 'A5' : 'A4',
-      margins: { top: 0.25, bottom: 0.25, left: 0.25, right: 0.25 },
-    });
+    const prevZoom = mainWindow.webContents.getZoomFactor();
+    let pdfBuffer = null;
+    try {
+      // Reset zoom to 100% so FHD scaling never shrinks the exported PDF page
+      mainWindow.webContents.setZoomFactor(1);
+      await mainWindow.webContents.executeJavaScript(
+        'new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))'
+      );
+      pdfBuffer = await mainWindow.webContents.printToPDF({
+        printBackground: true,
+        pageSize: pageSize === 'A5' ? 'A5' : 'A4',
+        margins: { top: 0.2, bottom: 0.2, left: 0.2, right: 0.2 },
+      });
+    } finally {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.setZoomFactor(prevZoom);
+      }
+    }
     fs.writeFileSync(filePath, pdfBuffer);
     shell.showItemInFolder(filePath);
     return { ok: true, path: filePath };

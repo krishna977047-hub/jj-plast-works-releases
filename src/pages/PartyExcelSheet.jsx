@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import {
   Plus, FileSpreadsheet, Sparkles, Trash2, Pencil, CheckSquare, UserPlus,
-  Phone, MessageCircle, Mail, User, MapPin, Tag, X, Building2,
+  Phone, MessageCircle, Mail, User, MapPin, Tag, X,
 } from 'lucide-react';
 import { formatINR, exportToCSV } from '../utils/format';
 
-const EMPTY_NEW_PARTY = { name: '', phone: '', whatsapp: '', email: '', gstin: '', state: 'Madhya Pradesh (23)', type: 'Wholesale', city: 'Jabalpur' };
+const EMPTY_NEW_PARTY = { name: '', phone: '', whatsapp: '', email: '', state: 'Madhya Pradesh (23)', type: 'Wholesale', city: 'Jabalpur' };
 
 export default function PartyExcelSheet({
   shopProfile, customers, items, partyRates = {},
@@ -23,13 +23,9 @@ export default function PartyExcelSheet({
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [itemName, setItemName] = useState('');
   const [itemId, setItemId] = useState('');
-  const [hsn, setHsn] = useState('');
   const [unit, setUnit] = useState('Pcs');
   const [qty, setQty] = useState('1');
   const [rate, setRate] = useState('');
-  const [gstEnabled, setGstEnabled] = useState(false);
-  const [gstType, setGstType] = useState('CGST_SGST');
-  const [gstRate, setGstRate] = useState(shopProfile.defaultGstRate ?? 18);
 
   const sheet = selected?.runningSheet || [];
 
@@ -37,15 +33,14 @@ export default function PartyExcelSheet({
   sheet.forEach((row) => {
     const key = `${row.item.trim().toLowerCase()}__${Number(row.rate)}`;
     if (!talliedMap[key]) {
-      talliedMap[key] = { id: row.itemId || undefined, hsn: row.hsn || '', name: row.item, unit: row.unit || 'Pcs', qty: 0, rate: Number(row.rate), total: 0 };
+      talliedMap[key] = { id: row.itemId || undefined, name: row.item, unit: row.unit || 'Pcs', qty: 0, rate: Number(row.rate), total: 0 };
     }
     talliedMap[key].qty += Number(row.qty || 0);
     talliedMap[key].total = talliedMap[key].qty * talliedMap[key].rate;
   });
   const talliedItems = Object.values(talliedMap);
   const grandSubtotal = talliedItems.reduce((s, i) => s + i.total, 0);
-  const gstAmt = gstEnabled ? Math.round((grandSubtotal * Number(gstRate || 0)) / 100) : 0;
-  const grandTotal = grandSubtotal + gstAmt;
+  const grandTotal = grandSubtotal;
 
   const handleQuickSelectItem = (e) => {
     const val = e.target.value;
@@ -53,7 +48,6 @@ export default function PartyExcelSheet({
     setItemName(val);
     if (found) {
       setItemId(found.id);
-      setHsn(found.hsn || '');
       setUnit(found.unit);
       const pMap = selected ? partyRates[selected.id] : null;
       const fixed = pMap ? (pMap[found.id] ?? pMap[found.name.trim().toLowerCase()]) : undefined;
@@ -73,7 +67,6 @@ export default function PartyExcelSheet({
       phone: partyForm.phone.trim(),
       whatsapp: partyForm.whatsapp.trim() || partyForm.phone.trim(),
       email: partyForm.email.trim(),
-      gstin: partyForm.gstin.trim().toUpperCase(),
       state: partyForm.state.trim() || 'Madhya Pradesh (23)',
       type: partyForm.type || 'Wholesale',
       city: partyForm.city.trim() || 'Jabalpur',
@@ -92,7 +85,6 @@ export default function PartyExcelSheet({
     onAddSheetRow(selected.id, {
       id: `ROW-${Date.now()}`,
       itemId: itemId || undefined,
-      hsn: hsn || '',
       date,
       item: itemName.trim(),
       unit,
@@ -101,7 +93,6 @@ export default function PartyExcelSheet({
     });
     setItemName('');
     setItemId('');
-    setHsn('');
     setQty('1');
     setRate('');
   };
@@ -127,13 +118,11 @@ export default function PartyExcelSheet({
       customerPhone: selected.phone || '',
       customerWhatsapp: selected.whatsapp || selected.phone || '',
       customerEmail: selected.email || '',
-      customerGstin: selected.gstin || '',
       customerState: selected.state || 'Madhya Pradesh (23)',
       customerAddress: selected.city || '',
       rateMode: 'Wholesale',
-      gstEnabled,
-      gstType,
-      gstRate: Number(gstRate || 0),
+      gstEnabled: false,
+      gstRate: 0,
       paymentMode: 'Udhaar',
       paidAmount: 0,
       balanceDue: grandTotal,
@@ -141,7 +130,7 @@ export default function PartyExcelSheet({
       items: talliedItems,
       subtotal: grandSubtotal,
       discount: 0,
-      gstAmount: gstAmt,
+      gstAmount: 0,
       grandTotal,
     };
     onClearSheetAndBill(selected.id, bill, clearAfterBill);
@@ -286,21 +275,7 @@ export default function PartyExcelSheet({
                   <h4 className="text-sm font-extrabold text-amber-700 flex items-center gap-1.5"><CheckSquare className="w-4 h-4" /> Auto Quantity Tally (Hisaab Summary)</h4>
                   <p className="text-[11px] text-stone-500">Same items ki quantity apne aap jud gayi hai</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="flex items-center gap-1.5 text-xs font-bold text-stone-800 cursor-pointer">
-                    <input type="checkbox" checked={gstEnabled} onChange={(e) => setGstEnabled(e.target.checked)} className="accent-yellow-400 w-4 h-4" />
-                    Add GST
-                  </label>
-                  {gstEnabled && (
-                    <div className="flex items-center gap-1">
-                      <select value={gstType} onChange={(e) => setGstType(e.target.value)} className="bg-[#FFFDF5] border border-amber-300 rounded-lg px-2 py-1 text-xs text-emerald-700 font-bold">
-                        <option value="CGST_SGST">CGST+SGST</option><option value="IGST">IGST</option>
-                      </select>
-                      <input type="number" min="0" max="100" value={gstRate} onChange={(e) => setGstRate(e.target.value)} className="w-14 bg-[#FFFDF5] border border-amber-400 rounded-lg px-2 py-1 text-xs text-center text-stone-900 font-bold" />
-                      <span className="text-xs text-stone-500">%</span>
-                    </div>
-                  )}
-                </div>
+
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
@@ -317,7 +292,7 @@ export default function PartyExcelSheet({
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-amber-200">
                 <div>
-                  <p className="text-xs text-stone-500">Final Tallied Bill Amount {gstEnabled ? `(incl. ${gstRate}% GST)` : '(Non-GST)'}</p>
+                  <p className="text-xs text-stone-500">Final Tallied Bill Amount</p>
                   <p className="text-2xl font-black text-amber-700">{formatINR(grandTotal)}</p>
                 </div>
                 <button onClick={() => setShowBillConfirm(true)} className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-yellow-400/20">
@@ -354,13 +329,7 @@ export default function PartyExcelSheet({
               <Mail className="w-3.5 h-3.5 text-amber-600 absolute left-3 top-2.5" />
               <input type="email" placeholder="Email Address (Optional)" value={partyForm.email} onChange={(e) => setPartyForm({ ...partyForm, email: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900" />
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="relative">
-                <Building2 className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-2.5" />
-                <input placeholder="Party GSTIN (Optional)" value={partyForm.gstin} onChange={(e) => setPartyForm({ ...partyForm, gstin: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900 font-mono uppercase" />
-              </div>
-              <input placeholder="State (e.g. MP 23)" value={partyForm.state} onChange={(e) => setPartyForm({ ...partyForm, state: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
-            </div>
+            <input placeholder="State (e.g. Madhya Pradesh)" value={partyForm.state} onChange={(e) => setPartyForm({ ...partyForm, state: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
             <div className="grid grid-cols-2 gap-2">
               <div className="relative">
                 <Tag className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-2.5" />

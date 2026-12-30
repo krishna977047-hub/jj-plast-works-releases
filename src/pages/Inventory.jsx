@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Plus, Download, Search, RefreshCw, Pencil, Trash2, X, Lock } from 'lucide-react';
 import { formatINR, exportToCSV } from '../utils/format';
 
-const EMPTY_ITEM = { id: '', name: '', category: 'Blank PVC Cards', unit: 'Box (500)', purchase: '', wholesale: '', retail: '', stock: '', minStock: 10, hsn: '3920' };
+const EMPTY_ITEM = { id: '', name: '', category: 'Blank PVC Cards', unit: 'Box (500)', purchase: '', wholesale: '', retail: '', stock: '', minStock: 10 };
 
 export default function Inventory({ items, onSaveItem, onDeleteItem, onRestockItem, onOpenRateList, onNotify, adminLocked }) {
   const [search, setSearch] = useState('');
@@ -83,7 +83,7 @@ export default function Inventory({ items, onSaveItem, onDeleteItem, onRestockIt
 
       <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-5 overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead><tr className="text-stone-500 border-b border-amber-200"><th className="pb-3">SKU / HSN</th><th className="pb-3">ITEM NAME</th><th className="pb-3 text-right">PURCHASE</th><th className="pb-3 text-right">WHOLESALE</th><th className="pb-3 text-right">RETAIL</th><th className="pb-3 text-right">STOCK</th><th className="pb-3 text-right">ACTIONS</th></tr></thead>
+          <thead><tr className="text-stone-500 border-b border-amber-200"><th className="pb-3">SKU</th><th className="pb-3">ITEM NAME</th><th className="pb-3 text-right">PURCHASE</th><th className="pb-3 text-right">WHOLESALE</th><th className="pb-3 text-right">RETAIL</th><th className="pb-3 text-right">STOCK</th><th className="pb-3 text-right">ACTIONS</th></tr></thead>
           <tbody className="divide-y divide-amber-100">
             {filtered.length === 0 ? (
               <tr>
@@ -96,7 +96,7 @@ export default function Inventory({ items, onSaveItem, onDeleteItem, onRestockIt
               </tr>
             ) : filtered.map((item) => (
               <tr key={item.id} className="hover:bg-amber-50/50">
-                <td className="py-3 font-mono text-stone-500">{item.id}<span className="block text-[10px] text-stone-500">HSN: {item.hsn || '—'}</span></td>
+                <td className="py-3 font-mono text-stone-500">{item.id}</td>
                 <td className="py-3 font-bold text-stone-900">{item.name}<span className="block text-[10px] text-stone-500 font-normal">{item.category} • {item.unit}</span></td>
                 <td className="py-3 text-right text-stone-700">{adminLocked ? '••••' : formatINR(item.purchase)}</td>
                 <td className="py-3 text-right text-amber-700 font-bold">{formatINR(item.wholesale)}</td>
@@ -131,10 +131,9 @@ export default function Inventory({ items, onSaveItem, onDeleteItem, onRestockIt
               <div><label className="text-[10px] text-stone-500">Wholesale ₹</label><input type="number" value={form.wholesale} onChange={(e) => setForm({ ...form, wholesale: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-2.5 py-2 text-xs text-stone-900" /></div>
               <div><label className="text-[10px] text-stone-500">Retail ₹</label><input type="number" value={form.retail} onChange={(e) => setForm({ ...form, retail: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-2.5 py-2 text-xs text-stone-900" /></div>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div><label className="text-[10px] text-stone-500">Stock</label><input type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-2.5 py-2 text-xs text-stone-900" /></div>
-              <div><label className="text-[10px] text-stone-500">Low Alert</label><input type="number" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-2.5 py-2 text-xs text-stone-900" /></div>
-              <div><label className="text-[10px] text-stone-500">HSN Code</label><input value={form.hsn} onChange={(e) => setForm({ ...form, hsn: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-2.5 py-2 text-xs text-stone-900 font-mono" /></div>
+            <div className="grid grid-cols-2 gap-2">
+              <div><label className="text-[10px] text-stone-500">Current Stock</label><input type="number" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-2.5 py-2 text-xs text-stone-900" /></div>
+              <div><label className="text-[10px] text-stone-500">Low Stock Alert</label><input type="number" value={form.minStock} onChange={(e) => setForm({ ...form, minStock: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-2.5 py-2 text-xs text-stone-900" /></div>
             </div>
             <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-sm">
               {editingId ? 'Save Changes' : 'Add Item to Inventory'}

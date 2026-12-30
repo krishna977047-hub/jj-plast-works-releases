@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Search, Plus, Trash2, Sparkles, PauseCircle, RotateCcw, PlusCircle,
-  User, Phone, MessageCircle, Mail, Calendar, Building2, FileText, X, Check, Tag,
+  User, Phone, MessageCircle, Mail, Calendar, FileText, X, Check, Tag,
   Truck, ShieldAlert, ShieldCheck, Clock, TrendingUp,
 } from 'lucide-react';
 import { formatINR } from '../utils/format';
@@ -16,16 +16,12 @@ export default function POSBilling({
   const [category, setCategory] = useState('All');
   const [search, setSearch] = useState('');
   const [rateMode, setRateMode] = useState('Wholesale');
-  const [gstEnabled, setGstEnabled] = useState(true);
-  const [gstType, setGstType] = useState('CGST_SGST');
-  const [gstRate, setGstRate] = useState(shopProfile.defaultGstRate ?? 18);
   const [billDate, setBillDate] = useState(new Date().toISOString().slice(0, 10));
   const [selectedCustomerId, setSelectedCustomerId] = useState(customers[0]?.id || 'WALKIN');
   const [partyName, setPartyName] = useState(customers[0]?.name || 'Walk-in Customer');
   const [partyPhone, setPartyPhone] = useState(customers[0]?.phone || '');
   const [partyWhatsapp, setPartyWhatsapp] = useState(customers[0]?.whatsapp || customers[0]?.phone || '');
   const [partyEmail, setPartyEmail] = useState(customers[0]?.email || '');
-  const [partyGstin, setPartyGstin] = useState(customers[0]?.gstin || '');
   const [partyState, setPartyState] = useState(customers[0]?.state || 'Madhya Pradesh (23)');
   const [partyAddress, setPartyAddress] = useState(customers[0]?.city || '');
   const [paymentMode, setPaymentMode] = useState('Cash');
@@ -41,7 +37,7 @@ export default function POSBilling({
   const [heldCart, setHeldCart] = useState(null);
 
   const [showManualModal, setShowManualModal] = useState(false);
-  const [manualForm, setManualForm] = useState({ name: '', hsn: '3926', unit: 'Pcs', qty: '1', rate: '' });
+  const [manualForm, setManualForm] = useState({ name: '', unit: 'Pcs', qty: '1', rate: '' });
 
   useEffect(() => {
     if (!editingDoc) return;
@@ -51,13 +47,9 @@ export default function POSBilling({
     setPartyPhone(editingDoc.customerPhone || '');
     setPartyWhatsapp(editingDoc.customerWhatsapp || editingDoc.customerPhone || '');
     setPartyEmail(editingDoc.customerEmail || '');
-    setPartyGstin(editingDoc.customerGstin || '');
     setPartyState(editingDoc.customerState || 'Madhya Pradesh (23)');
     setPartyAddress(editingDoc.customerAddress || '');
     setRateMode(editingDoc.rateMode || 'Wholesale');
-    setGstEnabled(Boolean(editingDoc.gstEnabled));
-    setGstType(editingDoc.gstType || 'CGST_SGST');
-    setGstRate(editingDoc.gstRate ?? (shopProfile.defaultGstRate ?? 18));
     setPaymentMode(editingDoc.paymentMode || 'Cash');
     setPaidMode(editingDoc.paidMode || 'Cash');
     setPaidAmount(editingDoc.paidAmount !== undefined ? String(editingDoc.paidAmount) : '');
@@ -69,7 +61,6 @@ export default function POSBilling({
     setCart((editingDoc.items || []).map((i) => ({
       id: i.id || `MANUAL-${Math.random().toString(36).slice(2, 7)}`,
       name: i.name,
-      hsn: i.hsn || '',
       unit: i.unit || 'Pcs',
       qty: i.qty,
       rate: i.rate,
@@ -80,7 +71,7 @@ export default function POSBilling({
     setSelectedCustomerId(val);
     if (val === 'WALKIN') {
       setPartyName('Walk-in Customer');
-      setPartyPhone(''); setPartyWhatsapp(''); setPartyEmail(''); setPartyGstin('');
+      setPartyPhone(''); setPartyWhatsapp(''); setPartyEmail('');
       setPartyState('Madhya Pradesh (23)');
       setPartyAddress('');
     } else {
@@ -90,7 +81,6 @@ export default function POSBilling({
         setPartyPhone(c.phone || '');
         setPartyWhatsapp(c.whatsapp || c.phone || '');
         setPartyEmail(c.email || '');
-        setPartyGstin(c.gstin || '');
         setPartyState(c.state || 'Madhya Pradesh (23)');
         setPartyAddress(c.city || '');
       }
@@ -124,7 +114,7 @@ export default function POSBilling({
     setCart((prev) => {
       const existing = prev.find((c) => c.id === item.id);
       if (existing) return prev.map((c) => (c.id === item.id ? { ...c, qty: Number(c.qty) + 1 } : c));
-      return [...prev, { id: item.id, name: item.name, hsn: item.hsn || '', unit: item.unit, qty: 1, rate: r }];
+      return [...prev, { id: item.id, name: item.name, unit: item.unit, qty: 1, rate: r }];
     });
   };
 
@@ -136,13 +126,12 @@ export default function POSBilling({
       {
         id: `MANUAL-${Date.now()}`,
         name: manualForm.name.trim(),
-        hsn: manualForm.hsn.trim(),
         unit: manualForm.unit.trim() || 'Pcs',
         qty: Number(manualForm.qty || 1),
         rate: Number(manualForm.rate || 0),
       },
     ]);
-    setManualForm({ name: '', hsn: '3926', unit: 'Pcs', qty: '1', rate: '' });
+    setManualForm({ name: '', unit: 'Pcs', qty: '1', rate: '' });
     setShowManualModal(false);
   };
 
@@ -150,10 +139,8 @@ export default function POSBilling({
   const removeFromCart = (id) => setCart((prev) => prev.filter((c) => c.id !== id));
 
   const subtotal = cart.reduce((s, c) => s + Number(c.rate || 0) * Number(c.qty || 0), 0);
-  const taxable = Math.max(0, subtotal - Number(discount || 0));
-  const gstAmount = gstEnabled ? Math.round((taxable * Number(gstRate || 0)) / 100) : 0;
-  const grandTotal = taxable + gstAmount;
-  const halfGst = Math.round((gstAmount / 2) * 100) / 100;
+  const netAfterDiscount = Math.max(0, subtotal - Number(discount || 0));
+  const grandTotal = netAfterDiscount;
 
   // Live Profit Margin Check (Admin Only)
   const liveProfit = useMemo(() => {
@@ -167,8 +154,8 @@ export default function POSBilling({
       }
     });
     if (!hasKnownCost) return null;
-    return Math.round(taxable - cost);
-  }, [cart, items, taxable]);
+    return Math.round(netAfterDiscount - cost);
+  }, [cart, items, netAfterDiscount]);
 
   const activeCustomer = customers.find((c) => c.id === selectedCustomerId);
   const partyTrust = useMemo(() => (activeCustomer ? computePartyMetrics(activeCustomer, invoices, items, 30) : null), [activeCustomer, invoices, items]);
@@ -177,7 +164,6 @@ export default function POSBilling({
     const cleanItems = cart.map((c) => ({
       id: c.id,
       name: c.name,
-      hsn: c.hsn || '',
       qty: Number(c.qty || 0),
       unit: c.unit || 'Pcs',
       rate: Number(c.rate || 0),
@@ -207,7 +193,6 @@ export default function POSBilling({
       customerPhone: partyPhone.trim(),
       customerWhatsapp: partyWhatsapp.trim() || partyPhone.trim(),
       customerEmail: partyEmail.trim(),
-      customerGstin: partyGstin.trim().toUpperCase(),
       customerState: partyState.trim(),
       customerAddress: partyAddress.trim(),
       courierName: courierName.trim(),
@@ -215,9 +200,8 @@ export default function POSBilling({
       dispatchDate: dispatchDate.trim(),
       customNote: customNote.trim(),
       rateMode,
-      gstEnabled,
-      gstType,
-      gstRate: Number(gstRate || 0),
+      gstEnabled: false,
+      gstRate: 0,
       paymentMode: asQuotation ? 'Quotation' : paymentMode,
       paidMode: paymentMode === 'Partial' ? paidMode : paymentMode,
       paidAmount: paid,
@@ -226,7 +210,7 @@ export default function POSBilling({
       items: cleanItems,
       subtotal,
       discount: Number(discount || 0),
-      gstAmount,
+      gstAmount: 0,
       grandTotal,
     };
   };
@@ -368,10 +352,10 @@ export default function POSBilling({
             </div>
           )}
 
-          {/* Party Contact & GSTIN */}
+          {/* Party Contact Details */}
           <div className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-3 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">Party Contact &amp; GST Details</span>
+              <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-800">Party Contact Details</span>
               <div className="flex items-center gap-3">
                 {partyPhone && partyWhatsapp !== partyPhone && (
                   <button type="button" onClick={() => setPartyWhatsapp(partyPhone)} className="text-[10px] text-emerald-700 hover:underline font-bold">WhatsApp = Mobile</button>
@@ -398,11 +382,8 @@ export default function POSBilling({
                 <Mail className="w-3.5 h-3.5 text-amber-600 absolute left-2.5 top-2" />
                 <input type="email" value={partyEmail} onChange={(e) => setPartyEmail(e.target.value)} placeholder="Email Address" className="w-full bg-white border border-amber-200 focus:border-amber-500 rounded-lg pl-8 pr-2 py-1.5 text-xs text-stone-900 outline-none" />
               </div>
-              <div className="relative">
-                <Building2 className="w-3.5 h-3.5 text-stone-500 absolute left-2.5 top-2" />
-                <input value={partyGstin} onChange={(e) => setPartyGstin(e.target.value)} placeholder="Party GSTIN (Optional)" className="w-full bg-white border border-amber-200 focus:border-amber-500 rounded-lg pl-8 pr-2 py-1.5 text-xs text-stone-900 font-mono uppercase outline-none" />
-              </div>
-              <input value={partyAddress} onChange={(e) => setPartyAddress(e.target.value)} placeholder="Party Address / City (M/s. Line 2)" className="w-full bg-white border border-amber-200 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-stone-900 outline-none" />
+
+              <input value={partyAddress} onChange={(e) => setPartyAddress(e.target.value)} placeholder="Party Address / City (M/s. Line 2)" className="sm:col-span-2 w-full bg-white border border-amber-200 focus:border-amber-500 rounded-lg px-2.5 py-1.5 text-xs text-stone-900 outline-none" />
             </div>
 
             {showDispatch && (
@@ -417,49 +398,29 @@ export default function POSBilling({
             )}
           </div>
 
-          {/* Rate Mode + GST Split */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-            <div className="sm:col-span-4 bg-[#FAF3DC] border border-amber-200 rounded-xl p-1 flex">
-              {['Wholesale', 'Retail'].map((m) => (
-                <button key={m} onClick={() => setRateMode(m)} className={`flex-1 py-1.5 text-xs font-extrabold rounded-lg ${rateMode === m ? 'bg-amber-400 text-stone-950 shadow-sm' : 'text-stone-600'}`}>{m}</button>
-              ))}
-            </div>
-            <div className="sm:col-span-8 bg-[#FAF3DC] border border-amber-200 rounded-xl p-1 flex flex-wrap items-center gap-1">
-              <button onClick={() => setGstEnabled(true)} className={`px-2.5 py-1.5 text-xs font-extrabold rounded-lg ${gstEnabled ? 'bg-amber-400 text-stone-950 shadow-sm' : 'text-stone-600'}`}>GST</button>
-              <button onClick={() => setGstEnabled(false)} className={`px-2.5 py-1.5 text-xs font-extrabold rounded-lg ${!gstEnabled ? 'bg-amber-400 text-stone-950 shadow-sm' : 'text-stone-600'}`}>Non-GST</button>
-              {gstEnabled && (
-                <>
-                  <select value={gstType} onChange={(e) => setGstType(e.target.value)} className="bg-white border border-amber-300 rounded-lg px-1.5 py-1 text-[11px] text-emerald-800 font-bold">
-                    <option value="CGST_SGST">CGST+SGST (MP)</option>
-                    <option value="IGST">IGST (Other State)</option>
-                  </select>
-                  <select value={[5, 12, 18, 28].includes(Number(gstRate)) ? gstRate : 'custom'} onChange={(e) => { if (e.target.value !== 'custom') setGstRate(Number(e.target.value)); }} className="bg-white border border-amber-300 rounded-lg px-1.5 py-1 text-[11px] text-amber-800 font-bold">
-                    <option value={5}>5%</option><option value={12}>12%</option><option value={18}>18%</option><option value={28}>28%</option><option value="custom">Custom</option>
-                  </select>
-                  <input type="number" min="0" max="100" value={gstRate} onChange={(e) => setGstRate(e.target.value)} className="w-12 bg-white border border-amber-400 rounded-lg px-1 py-1 text-[11px] text-center text-stone-900 font-bold" />
-                </>
-              )}
-            </div>
+          {/* Rate Mode */}
+          <div className="bg-[#FAF3DC] border border-amber-200 rounded-xl p-1 flex gap-1">
+            {['Wholesale', 'Retail'].map((m) => (
+              <button key={m} onClick={() => setRateMode(m)} className={`flex-1 py-1.5 text-xs font-extrabold rounded-lg transition ${rateMode === m ? 'bg-amber-400 text-stone-950 shadow-sm' : 'text-stone-600 hover:text-stone-900'}`}>
+                {m} Rate
+              </button>
+            ))}
           </div>
 
           {/* Cart Items */}
           <div className="border-t border-b border-amber-200 py-2.5 max-h-48 overflow-y-auto space-y-2">
             {cart.length === 0 ? (
-              <p className="text-xs text-stone-500 text-center py-6">Items select karein ya "+ Manual Item" dabayein. Naam, HSN, Qty aur Rate yahin edit kar sakte hain.</p>
+              <p className="text-xs text-stone-500 text-center py-6">Items select karein ya "+ Manual Item" dabayein. Naam, Qty aur Rate yahin edit kar sakte hain.</p>
             ) : (
               cart.map((c) => (
                 <div key={c.id} className="grid grid-cols-12 items-center gap-1.5 bg-[#FFFDF5] p-2 rounded-xl border border-amber-200">
-                  <div className="col-span-4">
+                  <div className="col-span-5">
                     <span className="text-[9px] text-stone-500 block">Item Name</span>
                     <input value={c.name} onChange={(e) => updateCartField(c.id, 'name', e.target.value)} className="w-full bg-transparent border-b border-amber-300 text-xs font-bold text-stone-900 outline-none pb-0.5" />
                   </div>
                   <div className="col-span-2">
-                    <span className="text-[9px] text-stone-500 block">HSN</span>
-                    <input value={c.hsn || ''} onChange={(e) => updateCartField(c.id, 'hsn', e.target.value)} placeholder="3926" className="w-full bg-white border border-amber-200 rounded px-1.5 py-1 text-[11px] font-mono text-stone-700" />
-                  </div>
-                  <div className="col-span-1">
                     <span className="text-[9px] text-stone-500 block">Qty</span>
-                    <input type="number" min="1" value={c.qty} onChange={(e) => updateCartField(c.id, 'qty', e.target.value)} className="w-full bg-white border border-amber-200 rounded px-1 py-1 text-xs text-center text-stone-900 font-bold" />
+                    <input type="number" min="1" value={c.qty} onChange={(e) => updateCartField(c.id, 'qty', e.target.value)} className="w-full bg-white border border-amber-200 rounded px-1.5 py-1 text-xs text-center text-stone-900 font-bold" />
                   </div>
                   <div className="col-span-2">
                     <span className="text-[9px] text-stone-500 block">Rate ₹</span>
@@ -479,16 +440,7 @@ export default function POSBilling({
               <span>Discount (₹)</span>
               <input type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} className="w-24 text-right bg-[#FFFDF5] border border-amber-200 rounded-lg px-2 py-1 text-red-600 font-bold" />
             </div>
-            {gstEnabled && (
-              gstType === 'IGST' ? (
-                <div className="flex justify-between text-stone-600"><span>IGST ({gstRate}%)</span><span className="text-stone-900 font-bold">{formatINR(gstAmount)}</span></div>
-              ) : (
-                <div className="flex justify-between text-stone-600">
-                  <span>CGST ({gstRate / 2}%) + SGST ({gstRate / 2}%)</span>
-                  <span className="text-stone-900 font-bold">{formatINR(halfGst)} + {formatINR(Math.round((gstAmount - halfGst) * 100) / 100)}</span>
-                </div>
-              )
-            )}
+
             <div className="flex justify-between items-center pt-2 border-t border-amber-200">
               <div>
                 <span className="text-sm font-extrabold text-stone-900">Grand Total</span>
@@ -535,7 +487,7 @@ export default function POSBilling({
         <div className="mt-4 space-y-2">
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
             <button onClick={handleGenerateBill} className="sm:col-span-8 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-black text-xs flex items-center justify-center gap-1.5 shadow-sm border border-amber-500/50">
-              <Sparkles className="w-4 h-4" /> {editingDoc && !editingDoc.isQuotation && !editingDoc._isDuplicate ? 'Update Final Bill' : 'Generate Tax Invoice (PDF + WhatsApp)'}
+              <Sparkles className="w-4 h-4" /> {editingDoc && !editingDoc.isQuotation && !editingDoc._isDuplicate ? 'Update Final Bill' : 'Generate Bill (PDF + WhatsApp)'}
             </button>
             <button onClick={handleSaveQuote} className="sm:col-span-4 py-3 rounded-xl bg-sky-100 border border-sky-300 hover:bg-sky-200 text-sky-900 font-extrabold text-xs flex items-center justify-center gap-1.5">
               <FileText className="w-4 h-4" /> {editingDoc?.isQuotation ? 'Update Quote' : 'Save Quotation'}
@@ -557,10 +509,7 @@ export default function POSBilling({
               <button type="button" onClick={() => setShowManualModal(false)}><X className="w-4 h-4 text-stone-500" /></button>
             </div>
             <input autoFocus required placeholder="Item Description / Name" value={manualForm.name} onChange={(e) => setManualForm({ ...manualForm, name: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
-            <div className="grid grid-cols-2 gap-2">
-              <input placeholder="HSN Code (e.g. 3926)" value={manualForm.hsn} onChange={(e) => setManualForm({ ...manualForm, hsn: e.target.value })} className="bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900 font-mono" />
-              <input placeholder="Unit (Pcs / Box)" value={manualForm.unit} onChange={(e) => setManualForm({ ...manualForm, unit: e.target.value })} className="bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
-            </div>
+            <input placeholder="Unit (Pcs / Box / Pkt)" value={manualForm.unit} onChange={(e) => setManualForm({ ...manualForm, unit: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
             <div className="grid grid-cols-2 gap-2">
               <input required type="number" min="1" placeholder="Quantity" value={manualForm.qty} onChange={(e) => setManualForm({ ...manualForm, qty: e.target.value })} className="bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
               <input required type="number" placeholder="Rate / Price (₹)" value={manualForm.rate} onChange={(e) => setManualForm({ ...manualForm, rate: e.target.value })} className="bg-[#FFFDF5] border border-amber-300 rounded-xl px-3 py-2 text-xs text-amber-800 font-extrabold" />

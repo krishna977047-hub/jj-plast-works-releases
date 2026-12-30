@@ -78,7 +78,7 @@ export default function AboutJJPlast({ shopProfile, onUpdateProfile, appInfo, st
             <p className="font-semibold text-stone-800 flex items-center justify-end gap-1">
               <ShieldCheck className="w-3.5 h-3.5 text-amber-700" /> Proprietor / Admin: {shopProfile.adminName}
             </p>
-            <p className="font-mono text-[10px] text-stone-500 mt-0.5">ERP v{appInfo?.version || '3.7.6'}</p>
+            <p className="font-mono text-[10px] text-stone-500 mt-0.5">ERP v{appInfo?.version || '3.7.7'}</p>
           </div>
         </div>
       </div>
@@ -175,8 +175,8 @@ export default function AboutJJPlast({ shopProfile, onUpdateProfile, appInfo, st
             </p>
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               <div className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-3">
-                <p className="text-[10px] text-stone-500 flex items-center gap-1"><FileText className="w-3 h-3 text-amber-700" /> GSTIN</p>
-                <p className="font-mono font-bold text-stone-900 mt-1 truncate">{shopProfile.gstin || '—'}</p>
+                <p className="text-[10px] text-stone-500 flex items-center gap-1"><FileText className="w-3 h-3 text-amber-700" /> Udyam / MSME No.</p>
+                <p className="font-mono font-bold text-stone-900 mt-1 text-[10.5px] truncate">{shopProfile.msmeRegNo || '—'}</p>
               </div>
               <div className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-3">
                 <p className="text-[10px] text-stone-500 flex items-center gap-1"><QrCode className="w-3 h-3 text-emerald-700" /> UPI ID</p>

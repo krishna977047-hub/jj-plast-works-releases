@@ -88,7 +88,7 @@ export default function RateListModal({ open, items, shopProfile, onClose, onNot
               </tbody>
             </table>
             <p className="text-[10px] text-stone-500 mt-5 pt-3 border-t border-amber-200">
-              * Rates are subject to bulk order quantity &amp; GST as applicable. For bulk school/dealer quotes, WhatsApp us on <strong>{shopProfile.whatsapp || shopProfile.phone}</strong>.
+              * Rates are subject to bulk order quantity. For bulk school/dealer quotes, WhatsApp us on <strong>{shopProfile.whatsapp || shopProfile.phone}</strong>.
             </p>
           </div>
         </div>

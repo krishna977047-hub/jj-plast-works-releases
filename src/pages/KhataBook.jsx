@@ -1,13 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Plus, MessageCircle, Mail, Phone, MapPin, User, Tag, Building2,
-  Printer, UserPlus, Pencil, Trash2, CheckCircle2, X, Clock, TrendingUp,
+  Plus, MessageCircle, Mail, Phone, MapPin, User, Tag,   Printer, UserPlus, Pencil, Trash2, CheckCircle2, X, Clock, TrendingUp,
   ShieldCheck, ShieldAlert, FileDown, Lock,
 } from 'lucide-react';
 import { formatINR, openWhatsApp, openEmail } from '../utils/format';
 import { computePartyMetrics } from '../utils/partyMetrics';
 
-const EMPTY_PARTY = { id: '', name: '', phone: '', whatsapp: '', email: '', gstin: '', state: 'Madhya Pradesh (23)', type: 'Wholesale', city: 'Jabalpur' };
+const EMPTY_PARTY = { id: '', name: '', phone: '', whatsapp: '', email: '', state: 'Madhya Pradesh (23)', type: 'Wholesale', city: 'Jabalpur' };
 
 export default function KhataBook({
   shopProfile, customers, invoices = [], items = [], onSaveCustomer, onDeleteCustomer,
@@ -60,7 +59,7 @@ export default function KhataBook({
     setEditingPartyId(cust.id);
     setPartyForm({
       id: cust.id, name: cust.name || '', phone: cust.phone || '', whatsapp: cust.whatsapp || cust.phone || '',
-      email: cust.email || '', gstin: cust.gstin || '', state: cust.state || 'Madhya Pradesh (23)',
+      email: cust.email || '', state: cust.state || 'Madhya Pradesh',
       type: cust.type || 'Wholesale', city: cust.city || 'Jabalpur',
     });
     setShowPartyModal(true);
@@ -77,7 +76,6 @@ export default function KhataBook({
       phone: partyForm.phone.trim(),
       whatsapp: partyForm.whatsapp.trim() || partyForm.phone.trim(),
       email: partyForm.email.trim(),
-      gstin: partyForm.gstin.trim().toUpperCase(),
       state: partyForm.state.trim() || 'Madhya Pradesh (23)',
       type: partyForm.type || 'Wholesale',
       city: partyForm.city.trim() || 'Jabalpur',
@@ -213,7 +211,6 @@ export default function KhataBook({
                 {selected.phone && <span className="inline-flex items-center gap-1"><Phone className="w-3.5 h-3.5 text-sky-600" /> {selected.phone}</span>}
                 {(selected.whatsapp || selected.phone) && <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold"><MessageCircle className="w-3.5 h-3.5" /> {selected.whatsapp || selected.phone}</span>}
                 {selected.email && <span className="inline-flex items-center gap-1 text-amber-800"><Mail className="w-3.5 h-3.5" /> {selected.email}</span>}
-                {selected.gstin && <span className="inline-flex items-center gap-1 font-mono text-stone-700"><Building2 className="w-3.5 h-3.5 text-amber-700" /> {selected.gstin}</span>}
               </div>
             </div>
 
@@ -356,10 +353,7 @@ export default function KhataBook({
               <div className="relative"><MessageCircle className="w-3.5 h-3.5 text-emerald-600 absolute left-3 top-2.5" /><input placeholder="WhatsApp Number" value={partyForm.whatsapp} onChange={(e) => setPartyForm({ ...partyForm, whatsapp: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900" /></div>
             </div>
             <div className="relative"><Mail className="w-3.5 h-3.5 text-amber-600 absolute left-3 top-2.5" /><input type="email" placeholder="Email Address (Optional)" value={partyForm.email} onChange={(e) => setPartyForm({ ...partyForm, email: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900" /></div>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="relative"><Building2 className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-2.5" /><input placeholder="Party GSTIN (Optional)" value={partyForm.gstin} onChange={(e) => setPartyForm({ ...partyForm, gstin: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900 font-mono uppercase" /></div>
-              <input placeholder="State (e.g. MP 23)" value={partyForm.state} onChange={(e) => setPartyForm({ ...partyForm, state: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
-            </div>
+            <input placeholder="State (e.g. Madhya Pradesh)" value={partyForm.state} onChange={(e) => setPartyForm({ ...partyForm, state: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
             <div className="grid grid-cols-2 gap-2">
               <div className="relative"><Tag className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-2.5" /><select value={partyForm.type} onChange={(e) => setPartyForm({ ...partyForm, type: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2 py-2 text-xs text-stone-900"><option>Wholesale</option><option>School</option><option>Retail</option><option>Corporate</option></select></div>
               <div className="relative"><MapPin className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-2.5" /><input placeholder="City / Area" value={partyForm.city} onChange={(e) => setPartyForm({ ...partyForm, city: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900" /></div>

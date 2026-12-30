@@ -15,7 +15,7 @@ import JobOrders from './pages/JobOrders';
 import Inventory from './pages/Inventory';
 import KhataBook from './pages/KhataBook';
 import AboutJJPlast from './pages/AboutJJPlast';
-import { SuppliersExpenses, GSTReports, SettingsBackup } from './pages/SuppliersReportsSettings';
+import { SuppliersExpenses, SalesReports, SettingsBackup } from './pages/SuppliersReportsSettings';
 import {
   DEFAULT_SHOP_PROFILE, INITIAL_ITEMS, INITIAL_CUSTOMERS, INITIAL_INVOICES,
   INITIAL_QUOTATIONS, INITIAL_SALES_RETURNS, INITIAL_SUPPLIERS, INITIAL_JOB_ORDERS, INITIAL_EXPENSES,
@@ -56,7 +56,7 @@ export default function App() {
   const [confirmConfig, setConfirmConfig] = useState(null);
   const lastAlertKeyRef = useRef('');
 
-  const [appInfo, setAppInfo] = useState({ version: '3.7.6', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.7.7', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -289,7 +289,6 @@ export default function App() {
             phone: bill.customerPhone || c.phone,
             whatsapp: bill.customerWhatsapp || c.whatsapp || c.phone,
             email: bill.customerEmail || c.email,
-            gstin: bill.customerGstin || c.gstin,
             state: bill.customerState || c.state,
             ledger: newLedger,
           };
@@ -325,7 +324,6 @@ export default function App() {
             phone: bill.customerPhone || c.phone,
             whatsapp: bill.customerWhatsapp || c.whatsapp || c.phone,
             email: bill.customerEmail || c.email,
-            gstin: bill.customerGstin || c.gstin,
             state: bill.customerState || c.state,
             ledger: updatedLedger,
           };
@@ -393,7 +391,7 @@ export default function App() {
   const handleConvertQuoteToBill = (quote) => {
     askConfirm({
       title: 'Convert Quotation to Final Bill?',
-      message: `Quotation ${quote.id} (${quote.customerName}) ko naye serial Tax Invoice me badal kar stock & khata update karein?`,
+      message: `Quotation ${quote.id} (${quote.customerName}) ko naye serial Invoice / Bill me badal kar stock & khata update karein?`,
       confirmText: 'Convert to Final Bill',
       onConfirm: () => {
         setQuotations((prev) => prev.map((q) => q.id === quote.id ? { ...q, status: 'CONVERTED' } : q));
@@ -616,7 +614,7 @@ export default function App() {
 
   const titles = {
     dashboard: 'Dashboard Overview',
-    pos: 'POS Billing & GST Invoice',
+    pos: 'POS Billing & Invoice',
     quotations: 'Quotations / Rate Estimates',
     excel: 'Party Excel / List & Auto Quantity Tally',
     daybook: 'Aaj Ka Hisaab (Day Book & Galla Closing)',
@@ -624,7 +622,7 @@ export default function App() {
     inventory: 'Inventory, Stock & Rate List',
     khata: 'Khata Book (Trust, Profit & Payment Speed)',
     suppliers: 'Stock-In Purchase & Supplier Khata',
-    reports: 'GST (CGST/SGST/IGST) & Tax Reports',
+    reports: 'Sales & Profit Reports',
     settings: 'Settings, Stamp, Voice & PIN Lock',
     about: 'About JJ Plast Works',
   };
@@ -634,7 +632,7 @@ export default function App() {
   const openQuotesCount = quotations.filter((q) => q.status !== 'CONVERTED').length;
 
   return (
-    <div className="flex min-h-screen bg-[#FFFDF5] text-stone-900">
+    <div className="app-shell flex min-h-screen bg-[#FFFDF5] text-stone-900">
       <Sidebar
         shopProfile={shopProfile}
         activeTab={activeTab}
@@ -886,7 +884,7 @@ export default function App() {
             />
           )}
           {activeTab === 'reports' && (
-            <GSTReports
+            <SalesReports
               invoices={invoices}
               expenses={expenses}
               salesReturns={salesReturns}

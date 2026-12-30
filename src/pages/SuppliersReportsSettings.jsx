@@ -7,7 +7,7 @@ import {
 import { formatINR, exportToCSV, getDynamicUpiQrUrl } from '../utils/format';
 import { speakHindi } from '../utils/voice';
 
-const EMPTY_SUPPLIER = { id: '', name: '', phone: '', whatsapp: '', email: '', gstin: '', city: 'Jabalpur' };
+const EMPTY_SUPPLIER = { id: '', name: '', phone: '', whatsapp: '', email: '', city: 'Jabalpur' };
 
 export function SuppliersExpenses({
   expenses, suppliers, items,
@@ -99,7 +99,7 @@ export function SuppliersExpenses({
   };
 
   const openAddSup = () => { setEditingSupId(null); setSupForm(EMPTY_SUPPLIER); setShowSupModal(true); };
-  const openEditSup = (sup) => { setEditingSupId(sup.id); setSupForm({ whatsapp: sup.phone || '', gstin: '', ...sup }); setShowSupModal(true); };
+  const openEditSup = (sup) => { setEditingSupId(sup.id); setSupForm({ whatsapp: sup.phone || '', ...sup }); setShowSupModal(true); };
 
   const handleSupSubmit = (e) => {
     e.preventDefault();
@@ -112,7 +112,6 @@ export function SuppliersExpenses({
       phone: supForm.phone.trim(),
       whatsapp: supForm.whatsapp.trim() || supForm.phone.trim(),
       email: supForm.email.trim(),
-      gstin: supForm.gstin.trim().toUpperCase(),
       city: supForm.city.trim() || 'Jabalpur',
       ledger: existing?.ledger || [],
     }, !!editingSupId);
@@ -291,7 +290,6 @@ export function SuppliersExpenses({
                   <div className="flex flex-wrap gap-x-4 text-xs text-stone-500 mt-1">
                     {selectedSup.phone && <span className="inline-flex items-center gap-1"><Phone className="w-3.5 h-3.5 text-sky-700" /> {selectedSup.phone}</span>}
                     {selectedSup.email && <span className="inline-flex items-center gap-1 text-amber-800"><Mail className="w-3.5 h-3.5" /> {selectedSup.email}</span>}
-                    {selectedSup.gstin && <span className="font-mono text-stone-700">GSTIN: {selectedSup.gstin}</span>}
                   </div>
                 </div>
                 <button onClick={() => setShowPayModal(true)} className="px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-xs flex items-center gap-1">
@@ -346,10 +344,7 @@ export function SuppliersExpenses({
               <div className="relative"><MessageCircle className="w-3.5 h-3.5 text-emerald-700 absolute left-3 top-2.5" /><input placeholder="WhatsApp Number" value={supForm.whatsapp} onChange={(e) => setSupForm({ ...supForm, whatsapp: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2 py-2 text-xs text-stone-900" /></div>
             </div>
             <div className="relative"><Mail className="w-3.5 h-3.5 text-amber-600 absolute left-3 top-2.5" /><input type="email" placeholder="Email Address" value={supForm.email} onChange={(e) => setSupForm({ ...supForm, email: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900" /></div>
-            <div className="grid grid-cols-2 gap-2">
-              <input placeholder="Supplier GSTIN" value={supForm.gstin} onChange={(e) => setSupForm({ ...supForm, gstin: e.target.value })} className="bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900 font-mono uppercase" />
-              <input placeholder="City" value={supForm.city} onChange={(e) => setSupForm({ ...supForm, city: e.target.value })} className="bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
-            </div>
+            <input placeholder="City" value={supForm.city} onChange={(e) => setSupForm({ ...supForm, city: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
             <button type="submit" className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-xs">{editingSupId ? 'Update Supplier' : 'Save Supplier'}</button>
           </form>
         </div>
@@ -379,62 +374,119 @@ export function SuppliersExpenses({
   );
 }
 
-export function GSTReports({ invoices, expenses, salesReturns = [], onNotify, adminLocked }) {
-  const gstInvoices = invoices.filter((i) => i.gstEnabled);
-  const totalTaxable = gstInvoices.reduce((s, i) => s + (Number(i.subtotal || 0) - Number(i.discount || 0)), 0);
-  const totalCGST = gstInvoices.filter((i) => (i.gstType || 'CGST_SGST') !== 'IGST').reduce((s, i) => s + Number(i.gstAmount || 0) / 2, 0);
-  const totalSGST = totalCGST;
-  const totalIGST = gstInvoices.filter((i) => i.gstType === 'IGST').reduce((s, i) => s + Number(i.gstAmount || 0), 0);
-  const totalRevenue = invoices.reduce((s, i) => s + Number(i.grandTotal || 0), 0);
+export function SalesReports({ invoices, expenses, salesReturns = [], onNotify, adminLocked }) {
+  const totalSales = invoices.reduce((s, i) => s + Number(i.grandTotal || 0), 0);
+  const totalDiscount = invoices.reduce((s, i) => s + Number(i.discount || 0), 0);
   const totalExp = expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
   const totalReturns = salesReturns.reduce((s, r) => s + Number(r.totalCredit || 0), 0);
 
+  const cashSales = invoices.reduce((s, i) => {
+    if (i.paymentMode === 'Cash') return s + Number(i.grandTotal || 0);
+    if (i.paymentMode === 'Partial' && (i.paidMode || 'Cash') === 'Cash') return s + Number(i.paidAmount || 0);
+    return s;
+  }, 0);
+  const upiSales = invoices.reduce((s, i) => {
+    if (i.paymentMode === 'UPI') return s + Number(i.grandTotal || 0);
+    if (i.paymentMode === 'Partial' && i.paidMode === 'UPI') return s + Number(i.paidAmount || 0);
+    return s;
+  }, 0);
+  const bankSales = invoices.reduce((s, i) => {
+    if (i.paymentMode === 'Bank') return s + Number(i.grandTotal || 0);
+    if (i.paymentMode === 'Partial' && i.paidMode === 'Bank') return s + Number(i.paidAmount || 0);
+    return s;
+  }, 0);
+  const udhaarSales = invoices.reduce((s, i) => {
+    if (i.paymentMode === 'Udhaar') return s + Number(i.grandTotal || 0);
+    if (i.paymentMode === 'Partial') return s + Math.max(0, Number(i.grandTotal || 0) - Number(i.paidAmount || 0));
+    return s;
+  }, 0);
+
   const handleExport = () => {
-    const res = exportToCSV('JJ-Plast-GSTR1.csv', invoices.map((i) => {
-      const gstAmt = Number(i.gstAmount || 0);
-      const isIgst = i.gstType === 'IGST';
-      return {
-        BillNo: i.id,
-        Date: i.date,
-        Customer: i.customerName,
-        PartyGSTIN: i.customerGstin || '',
-        State: i.customerState || '',
-        Mobile: i.customerPhone || '',
-        HSNCodes: (i.items || []).map((x) => x.hsn).filter(Boolean).join('; '),
-        TaxType: i.gstEnabled ? `${isIgst ? 'IGST' : 'CGST+SGST'} ${i.gstRate ?? 18}%` : 'Non-GST',
-        TaxableValue: Math.max(0, Number(i.subtotal || 0) - Number(i.discount || 0)),
-        CGST: i.gstEnabled && !isIgst ? (gstAmt / 2).toFixed(2) : 0,
-        SGST: i.gstEnabled && !isIgst ? (gstAmt / 2).toFixed(2) : 0,
-        IGST: i.gstEnabled && isIgst ? gstAmt.toFixed(2) : 0,
-        GrandTotal: i.grandTotal,
-        PaymentMode: i.paymentMode,
-        Status: i.status,
-      };
-    }));
+    const res = exportToCSV('JJ-Plast-Sales-Register.csv', invoices.map((i) => ({
+      BillNo: i.id,
+      Date: i.date,
+      PartyName: i.customerName,
+      Mobile: i.customerPhone || '',
+      ItemsCount: (i.items || []).length,
+      Subtotal: Number(i.subtotal || i.grandTotal || 0),
+      Discount: Number(i.discount || 0),
+      NetTotal: Number(i.grandTotal || 0),
+      PaymentMode: i.paymentMode,
+      Status: i.status,
+    })));
     onNotify?.(res.message, res.ok ? 'success' : 'error');
   };
 
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
-        <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-4"><p className="text-xs text-stone-500">Total Sales</p><p className="text-xl font-black text-stone-900 mt-1">{formatINR(totalRevenue)}</p></div>
-        <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-4"><p className="text-xs text-stone-500">Taxable Value</p><p className="text-xl font-extrabold text-amber-700 mt-1">{formatINR(totalTaxable)}</p></div>
-        <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-4"><p className="text-xs text-stone-500">CGST + SGST</p><p className="text-xl font-extrabold text-emerald-700 mt-1">{formatINR(totalCGST + totalSGST)}</p><p className="text-[10px] text-stone-500 mt-0.5">{formatINR(totalCGST)} + {formatINR(totalSGST)}</p></div>
-        <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-4"><p className="text-xs text-stone-500">IGST (Inter-State)</p><p className="text-xl font-extrabold text-sky-700 mt-1">{formatINR(totalIGST)}</p></div>
+        <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-4">
+          <p className="text-xs text-stone-500">Total Sales ({invoices.length} Bills)</p>
+          <p className="text-xl font-black text-stone-900 mt-1">{formatINR(totalSales)}</p>
+        </div>
+        <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-4">
+          <p className="text-xs text-stone-500">Cash Sales</p>
+          <p className="text-xl font-extrabold text-amber-700 mt-1">{formatINR(cashSales)}</p>
+        </div>
+        <div className="bg-white shadow-sm border border-emerald-200 rounded-2xl p-4">
+          <p className="text-xs text-emerald-700">UPI / Bank Received</p>
+          <p className="text-xl font-extrabold text-emerald-700 mt-1">{formatINR(upiSales + bankSales)}</p>
+          <p className="text-[10px] text-stone-500 mt-0.5">UPI: {formatINR(upiSales)} • Bank: {formatINR(bankSales)}</p>
+        </div>
+        <div className="bg-white shadow-sm border border-amber-300 rounded-2xl p-4">
+          <p className="text-xs text-amber-800">Udhaar Billed</p>
+          <p className="text-xl font-extrabold text-amber-900 mt-1">{formatINR(udhaarSales)}</p>
+          {totalDiscount > 0 && <p className="text-[10px] text-stone-500 mt-0.5">Discounts: {formatINR(totalDiscount)}</p>}
+        </div>
         <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-4">
           <p className="text-xs text-stone-500 flex items-center gap-1">Net Cash Flow {adminLocked && <Lock className="w-3 h-3 text-amber-700" />}</p>
-          <p className="text-xl font-extrabold text-amber-800 mt-1">{adminLocked ? '₹••••••' : formatINR(totalRevenue - totalExp - totalReturns)}</p>
+          <p className="text-xl font-extrabold text-stone-900 mt-1">{adminLocked ? '₹••••••' : formatINR(totalSales - totalExp - totalReturns)}</p>
+          <p className="text-[10px] text-stone-500 mt-0.5">Exp: {formatINR(totalExp)}</p>
         </div>
       </div>
 
       <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-base font-extrabold text-stone-900">GSTR-1 Sales Register (CA Ready)</h2>
-          <p className="text-xs text-stone-500">Export CSV with Serial Bill No, Party GSTIN, HSN Codes, CGST, SGST &amp; IGST columns</p>
+          <h2 className="text-base font-extrabold text-stone-900">Complete Sales Register (Excel / CSV)</h2>
+          <p className="text-xs text-stone-500">Saare Bills ka clean record download karein — Bill No, Date, Party, Subtotal, Discount, Net Total &amp; Payment Mode</p>
         </div>
         <button onClick={handleExport} className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-xs flex items-center gap-1.5">
-          <FileSpreadsheet className="w-4 h-4" /> Export GSTR-1 CSV
+          <FileSpreadsheet className="w-4 h-4" /> Export Sales CSV
         </button>
+      </div>
+
+      <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-5 overflow-x-auto">
+        <h3 className="text-sm font-extrabold text-stone-900 mb-3">All Bills Summary ({invoices.length})</h3>
+        <table className="w-full text-left text-xs">
+          <thead>
+            <tr className="text-stone-500 border-b border-amber-200 bg-[#FFFDF5]">
+              <th className="py-2 px-2">BILL NO</th>
+              <th className="py-2 px-2">DATE</th>
+              <th className="py-2 px-2">PARTY</th>
+              <th className="py-2 px-2">MODE</th>
+              <th className="py-2 px-2 text-right">DISCOUNT</th>
+              <th className="py-2 px-2 text-right">NET TOTAL</th>
+              <th className="py-2 px-2 text-right">STATUS</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-amber-100">
+            {invoices.length === 0 ? (
+              <tr><td colSpan={7} className="py-8 text-center text-stone-500">Abhi koi bill record nahi hai.</td></tr>
+            ) : invoices.map((inv) => (
+              <tr key={inv.id}>
+                <td className="py-2.5 px-2 font-mono font-bold text-amber-800">{inv.id}</td>
+                <td className="py-2.5 px-2 text-stone-500">{inv.date}</td>
+                <td className="py-2.5 px-2 font-semibold text-stone-900">{inv.customerName}</td>
+                <td className="py-2.5 px-2 text-stone-700 font-bold">{inv.paymentMode}</td>
+                <td className="py-2.5 px-2 text-right text-red-600">{Number(inv.discount || 0) > 0 ? formatINR(inv.discount) : '—'}</td>
+                <td className="py-2.5 px-2 text-right font-extrabold text-stone-900">{formatINR(inv.grandTotal)}</td>
+                <td className="py-2.5 px-2 text-right">
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${inv.status === 'PAID' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-200 text-amber-950'}`}>{inv.status}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       {salesReturns.length > 0 && (
@@ -497,11 +549,10 @@ export function SettingsBackup({
     e.preventDefault();
     onUpdateProfile({
       ...profile,
-      defaultGstRate: Number(profile.defaultGstRate ?? 18),
       nextInvoiceNumber: Math.max(1, Number(profile.nextInvoiceNumber || 1)),
       nextQuotationNumber: Math.max(1, Number(profile.nextQuotationNumber || 1)),
     });
-    onNotify?.('Shop Profile, Bill Serial Prefix, GST % aur UPI QR save ho gaya!', 'success');
+    onNotify?.('Shop Profile, Udyam Regn No., Bill Serial & UPI QR save ho gaya!', 'success');
   };
 
   const handleSavePin = () => {
@@ -593,7 +644,7 @@ export function SettingsBackup({
           <div className="relative"><Mail className="w-3.5 h-3.5 text-amber-600 absolute left-3 top-2.5" /><input value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} placeholder="Email" className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900" /></div>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div className="relative"><FileText className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-2.5" /><input value={profile.gstin || ''} onChange={(e) => setProfile({ ...profile, gstin: e.target.value })} placeholder="Shop GSTIN" className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900 font-mono" /></div>
+          <div className="relative"><FileText className="w-3.5 h-3.5 text-amber-700 absolute left-3 top-2.5" /><input value={profile.msmeRegNo || ''} onChange={(e) => setProfile({ ...profile, msmeRegNo: e.target.value })} placeholder="Udyam / MSME Regn No." className="w-full bg-[#FFFDF5] border border-amber-300 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900 font-mono font-bold" /></div>
           <div className="relative"><Clock className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-2.5" /><input value={profile.timings || ''} onChange={(e) => setProfile({ ...profile, timings: e.target.value })} placeholder="Shop Timings" className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900" /></div>
         </div>
         <div className="relative"><MapPin className="w-3.5 h-3.5 text-amber-700 absolute left-3 top-2.5" /><input value={profile.address} onChange={(e) => setProfile({ ...profile, address: e.target.value })} placeholder="Shop Address" className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900" /></div>
@@ -608,10 +659,13 @@ export function SettingsBackup({
               className="bg-white border border-amber-300 rounded-lg px-2 py-0.5 text-[10px] font-extrabold text-stone-900"
             >
               <option value="classic">Default: JJ Bill Book</option>
-              <option value="modern">Default: Modern GST</option>
+              <option value="modern">Default: Modern Bill</option>
             </select>
           </div>
-          <input value={profile.msmeRegNo || ''} onChange={(e) => setProfile({ ...profile, msmeRegNo: e.target.value })} placeholder="MSME Regn No. (e.g. UDYAM-MP-24-0041205)" className="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs font-mono text-stone-900" />
+          <label className="flex items-center gap-2 text-[11px] font-bold text-stone-700 cursor-pointer pt-0.5">
+            <input type="checkbox" checked={profile.showBillWatermark !== false} onChange={(e) => setProfile({ ...profile, showBillWatermark: e.target.checked })} className="accent-[#1E2447] w-3.5 h-3.5" />
+            Show faint JJ Logo watermark inside Bill Book table
+          </label>
           <input value={profile.bankName || ''} onChange={(e) => setProfile({ ...profile, bankName: e.target.value })} placeholder="Bank Name &amp; Branch (e.g. AU Small Finance Bank, Jabalpur)" className="w-full bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs text-stone-900" />
           <div className="grid grid-cols-2 gap-2">
             <input value={profile.bankAccountNo || ''} onChange={(e) => setProfile({ ...profile, bankAccountNo: e.target.value })} placeholder="Bank A/c No." className="bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 text-xs font-mono text-stone-900" />
@@ -629,7 +683,7 @@ export function SettingsBackup({
           </div>
         </div>
 
-        {/* Serial Invoice Prefix + Next Number + Default GST */}
+        {/* Serial Bill Prefix + Next Number + Bill Heading */}
         <div className="grid grid-cols-3 gap-2 bg-[#FFFDF5] border border-amber-200 rounded-xl p-3">
           <div>
             <label className="text-[10px] text-stone-500 block mb-1">Bill Prefix</label>
@@ -640,8 +694,12 @@ export function SettingsBackup({
             <input type="number" min="1" value={profile.nextInvoiceNumber ?? 1} onChange={(e) => setProfile({ ...profile, nextInvoiceNumber: e.target.value })} className="w-full bg-white shadow-sm border border-amber-300 rounded-lg px-2 py-1 text-xs text-stone-900 font-mono font-bold" />
           </div>
           <div>
-            <label className="text-[10px] text-stone-500 block mb-1">Default GST %</label>
-            <input type="number" min="0" max="100" value={profile.defaultGstRate ?? 18} onChange={(e) => setProfile({ ...profile, defaultGstRate: e.target.value })} className="w-full bg-white shadow-sm border border-amber-400 rounded-lg px-2 py-1 text-xs text-amber-700 font-bold text-center" />
+            <label className="text-[10px] text-stone-500 block mb-1">Bill Heading</label>
+            <select value={profile.billHeading || 'INVOICE'} onChange={(e) => setProfile({ ...profile, billHeading: e.target.value })} className="w-full bg-white shadow-sm border border-amber-300 rounded-lg px-2 py-1 text-xs text-stone-900 font-bold">
+              <option value="INVOICE">INVOICE</option>
+              <option value="CASH MEMO">CASH MEMO</option>
+              <option value="BILL">BILL</option>
+            </select>
           </div>
         </div>
 
@@ -775,7 +833,7 @@ export function SettingsBackup({
         <div className="bg-white shadow-sm border border-amber-300 rounded-2xl p-5 space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-amber-700">App Version &amp; Auto-Update</h2>
-            <span className="text-xs font-mono font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.7.6'}</span>
+            <span className="text-xs font-mono font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.7.7'}</span>
           </div>
           <div className="flex flex-wrap gap-2 items-center">
             <button onClick={handleCheckUpdates} className="px-4 py-2 rounded-xl bg-[#FFFDF5] border border-amber-300 hover:bg-amber-400 hover:text-black text-amber-700 font-bold text-xs flex items-center gap-1.5 transition">
