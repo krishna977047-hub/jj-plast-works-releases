@@ -86,18 +86,18 @@ export default function DayBook({ shopProfile, invoices, customers, expenses, su
 
   return (
     <div className="space-y-5">
-      <div className="no-print flex flex-wrap items-center justify-between gap-3 bg-[#141923] border border-slate-800 rounded-2xl p-4">
+      <div className="no-print flex flex-wrap items-center justify-between gap-3 bg-white shadow-sm border border-amber-200 rounded-2xl p-4">
         <div className="flex items-center gap-3">
-          <Calendar className="w-5 h-5 text-yellow-400" />
+          <Calendar className="w-5 h-5 text-amber-700" />
           <div>
-            <p className="text-xs font-bold text-white">Aaj Ka Hisaab — Cash Counter Closing</p>
-            <p className="text-[11px] text-slate-400">Kisi bhi date ka Galla (Cash), UPI, Bank aur Udhaar closing dekhein</p>
+            <p className="text-xs font-bold text-stone-900">Aaj Ka Hisaab — Cash Counter Closing</p>
+            <p className="text-[11px] text-stone-500">Kisi bhi date ka Galla (Cash), UPI, Bank aur Udhaar closing dekhein</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="bg-[#0D1017] border border-yellow-400/50 rounded-xl px-3 py-2 text-xs text-white font-bold" />
-          <button onClick={() => setSelectedDate(new Date().toISOString().slice(0, 10))} className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">Today</button>
-          <button onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs flex items-center gap-1.5">
+          <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)} className="bg-[#FFFDF5] border border-amber-400 rounded-xl px-3 py-2 text-xs text-stone-900 font-bold" />
+          <button onClick={() => setSelectedDate(new Date().toISOString().slice(0, 10))} className="px-3 py-2 rounded-xl bg-[#FAF3DC] hover:bg-amber-200/70 text-stone-800 text-xs font-bold">Today</button>
+          <button onClick={() => window.print()} className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-extrabold text-xs flex items-center gap-1.5">
             <Printer className="w-4 h-4" /> Print Closing Sheet
           </button>
         </div>
@@ -105,40 +105,40 @@ export default function DayBook({ shopProfile, invoices, customers, expenses, su
 
       {/* Galla & Collection Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-yellow-400/20 to-[#141923] border-2 border-yellow-400/60 rounded-2xl p-5">
-          <p className="text-xs font-bold text-yellow-300 flex items-center gap-1.5"><Wallet className="w-4 h-4" /> Galla (Net Cash in Hand)</p>
-          <p className="text-3xl font-black text-yellow-400 mt-2">{formatINR(gallaNetCash)}</p>
-          <p className="text-[11px] text-slate-300 mt-2">In: {formatINR(cashIn)} • Out: {formatINR(cashOut)}</p>
+        <div className="bg-gradient-to-br from-amber-200/70 to-[#FFFDF5] border-2 border-amber-400/60 rounded-2xl p-5">
+          <p className="text-xs font-bold text-amber-800 flex items-center gap-1.5"><Wallet className="w-4 h-4" /> Galla (Net Cash in Hand)</p>
+          <p className="text-3xl font-black text-amber-700 mt-2">{formatINR(gallaNetCash)}</p>
+          <p className="text-[11px] text-stone-700 mt-2">In: {formatINR(cashIn)} • Out: {formatINR(cashOut)}</p>
         </div>
 
-        <div className="bg-[#141923] border border-emerald-500/35 rounded-2xl p-5">
-          <p className="text-xs font-bold text-emerald-400 flex items-center gap-1.5"><CreditCard className="w-4 h-4" /> Net UPI Collection</p>
-          <p className="text-3xl font-black text-white mt-2">{formatINR(upiNet)}</p>
-          <p className="text-[11px] text-slate-400 mt-2">In: {formatINR(upiIn)} • Out: {formatINR(upiOut)}</p>
+        <div className="bg-white shadow-sm border border-emerald-500/35 rounded-2xl p-5">
+          <p className="text-xs font-bold text-emerald-700 flex items-center gap-1.5"><CreditCard className="w-4 h-4" /> Net UPI Collection</p>
+          <p className="text-3xl font-black text-stone-900 mt-2">{formatINR(upiNet)}</p>
+          <p className="text-[11px] text-stone-500 mt-2">In: {formatINR(upiIn)} • Out: {formatINR(upiOut)}</p>
         </div>
 
-        <div className="bg-[#141923] border border-sky-500/30 rounded-2xl p-5">
-          <p className="text-xs font-bold text-sky-400 flex items-center gap-1.5"><Landmark className="w-4 h-4" /> Net Bank Transfer</p>
-          <p className="text-3xl font-black text-white mt-2">{formatINR(bankIn - bankOut)}</p>
-          <p className="text-[11px] text-slate-400 mt-2">In: {formatINR(bankIn)} • Out: {formatINR(bankOut)}</p>
+        <div className="bg-white shadow-sm border border-sky-500/30 rounded-2xl p-5">
+          <p className="text-xs font-bold text-sky-700 flex items-center gap-1.5"><Landmark className="w-4 h-4" /> Net Bank Transfer</p>
+          <p className="text-3xl font-black text-stone-900 mt-2">{formatINR(bankIn - bankOut)}</p>
+          <p className="text-[11px] text-stone-500 mt-2">In: {formatINR(bankIn)} • Out: {formatINR(bankOut)}</p>
         </div>
 
-        <div className="bg-[#141923] border border-amber-500/30 rounded-2xl p-5">
+        <div className="bg-white shadow-sm border border-amber-500/30 rounded-2xl p-5">
           <p className="text-xs font-bold text-amber-400 flex items-center gap-1.5"><BookOpen className="w-4 h-4" /> Udhaar Given ({selectedDate})</p>
-          <p className="text-3xl font-black text-amber-300 mt-2">{formatINR(udhaarToday)}</p>
-          <p className="text-[11px] text-slate-400 mt-2">Added to Party Khata Book</p>
+          <p className="text-3xl font-black text-amber-800 mt-2">{formatINR(udhaarToday)}</p>
+          <p className="text-[11px] text-stone-500 mt-2">Added to Party Khata Book</p>
         </div>
       </div>
 
       {/* Itemized Day Book Ledger */}
-      <div className="bg-[#141923] border border-slate-800 rounded-2xl p-5 overflow-x-auto">
+      <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-5 overflow-x-auto">
         <div className="flex items-center justify-between mb-4">
-          <h3 className="text-sm font-bold text-white">{shopProfile.name} — Day Book Log ({selectedDate})</h3>
-          <span className="text-xs text-slate-400">{entries.length} Entries</span>
+          <h3 className="text-sm font-extrabold text-stone-900">{shopProfile.name} — Day Book Log ({selectedDate})</h3>
+          <span className="text-xs text-stone-500">{entries.length} Entries</span>
         </div>
         <table className="w-full text-left text-xs">
           <thead>
-            <tr className="text-slate-400 border-b border-slate-800">
+            <tr className="text-stone-500 border-b border-amber-200">
               <th className="pb-2.5">TYPE</th>
               <th className="pb-2.5">PARTICULAR / DESCRIPTION</th>
               <th className="pb-2.5">MODE</th>
@@ -146,25 +146,25 @@ export default function DayBook({ shopProfile, invoices, customers, expenses, su
               <th className="pb-2.5 text-right">OUT (-)</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-800/70">
+          <tbody className="divide-y divide-amber-100">
             {entries.length === 0 ? (
-              <tr><td colSpan={5} className="py-10 text-center text-slate-500">Is date ({selectedDate}) par koi transaction entry nahi hai.</td></tr>
+              <tr><td colSpan={5} className="py-10 text-center text-stone-500">Is date ({selectedDate}) par koi transaction entry nahi hai.</td></tr>
             ) : (
               entries.map((e, i) => (
-                <tr key={i} className="hover:bg-slate-800/30">
+                <tr key={i} className="hover:bg-amber-50/50">
                   <td className="py-3">
                     {e.type === 'IN' ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold text-[10px]"><ArrowDownLeft className="w-3 h-3" /> JAMA / IN</span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 font-bold text-[10px]"><ArrowDownLeft className="w-3 h-3" /> JAMA / IN</span>
                     ) : e.type === 'OUT' ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 font-bold text-[10px]"><ArrowUpRight className="w-3 h-3" /> KHARCH / OUT</span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-500/15 text-red-600 font-bold text-[10px]"><ArrowUpRight className="w-3 h-3" /> KHARCH / OUT</span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300 font-bold text-[10px]">UDHAAR</span>
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-200/80 text-amber-800 font-bold text-[10px]">UDHAAR</span>
                     )}
                   </td>
-                  <td className="py-3 font-semibold text-slate-100">{e.label}</td>
-                  <td className="py-3 text-slate-300 font-semibold">{e.mode}</td>
-                  <td className="py-3 text-right font-bold text-emerald-400">{e.type === 'IN' ? formatINR(e.amount) : '—'}</td>
-                  <td className="py-3 text-right font-bold text-red-400">{e.type === 'OUT' ? formatINR(e.amount) : (e.type === 'UDHAAR' ? <span className="text-yellow-300">{formatINR(e.amount)}</span> : '—')}</td>
+                  <td className="py-3 font-semibold text-stone-900">{e.label}</td>
+                  <td className="py-3 text-stone-700 font-semibold">{e.mode}</td>
+                  <td className="py-3 text-right font-bold text-emerald-700">{e.type === 'IN' ? formatINR(e.amount) : '—'}</td>
+                  <td className="py-3 text-right font-bold text-red-600">{e.type === 'OUT' ? formatINR(e.amount) : (e.type === 'UDHAAR' ? <span className="text-amber-800">{formatINR(e.amount)}</span> : '—')}</td>
                 </tr>
               ))
             )}

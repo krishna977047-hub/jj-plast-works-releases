@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Search, Plus, X, FileSpreadsheet, Lock, Unlock } from 'lucide-react';
+import { Search, Plus, X, FileSpreadsheet, Lock, Unlock, Volume2, VolumeX } from 'lucide-react';
 import Sidebar from './components/Sidebar';
 import DesignerInvoiceModal from './components/DesignerInvoiceModal';
 import JobSlipModal from './components/JobSlipModal';
 import SalesReturnModal from './components/SalesReturnModal';
+import RateListModal from './components/RateListModal';
 import { ToastBanner, ConfirmModal, PinModal } from './components/AppDialogs';
 import Dashboard from './pages/Dashboard';
 import POSBilling from './pages/POSBilling';
@@ -20,6 +21,7 @@ import {
   INITIAL_QUOTATIONS, INITIAL_SALES_RETURNS, INITIAL_SUPPLIERS, INITIAL_JOB_ORDERS, INITIAL_EXPENSES,
 } from './data/initialData';
 import { formatSerialId } from './utils/format';
+import { speakHindi, triggerDesktopAlert } from './utils/voice';
 
 const STORAGE_KEY = 'jj_plast_works_erp_v32';
 const LEGACY_KEYS = ['jj_plast_works_erp_v31', 'jj_plast_works_erp_v30', 'jj_plast_works_erp_v26', 'jj_plast_works_erp_v25'];
@@ -41,17 +43,17 @@ export default function App() {
   const [activeDesignerBill, setActiveDesignerBill] = useState(null);
   const [activeJobSlip, setActiveJobSlip] = useState(null);
   const [returnInvoice, setReturnInvoice] = useState(null);
+  const [rateListOpen, setRateListOpen] = useState(false);
 
-  // Admin PIN lock state
   const [adminLocked, setAdminLocked] = useState(false);
   const [pinModalState, setPinModalState] = useState({ open: false, title: '', subtitle: '', onSuccess: null });
 
-  // Custom Toast & Confirm (ZERO window.alert / confirm / prompt!)
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
   const [confirmConfig, setConfirmConfig] = useState(null);
+  const lastAlertKeyRef = useRef('');
 
-  const [appInfo, setAppInfo] = useState({ version: '3.6.1', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.7.2', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -134,15 +136,8 @@ export default function App() {
           if (saved.expenses) setExpenses(saved.expenses);
           if (saved.partyRates) setPartyRates(saved.partyRates);
         } else {
-          setItems([]);
-          setCustomers([]);
-          setInvoices([]);
-          setQuotations([]);
-          setSalesReturns([]);
-          setSuppliers([]);
-          setJobOrders([]);
-          setExpenses([]);
-          setPartyRates({});
+          setItems([]); setCustomers([]); setInvoices([]); setQuotations([]);
+          setSalesReturns([]); setSuppliers([]); setJobOrders([]); setExpenses([]); setPartyRates({});
         }
       }
       setLoaded(true);
@@ -166,18 +161,68 @@ export default function App() {
     else localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }, [shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, partyRates, loaded]);
 
+  // Hindi Voice Reminder & Windows Notification Scheduler (checks every 45s)
+  useEffect(() => {
+    if (!loaded || shopProfile.voiceEnabled === false) return;
+    const checkReminders = () => {
+      const now = new Date();
+      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const todayStr = now.toISOString().slice(0, 10);
+      const voiceOpts = { enabled: shopProfile.voiceEnabled !== false, volume: shopProfile.voiceVolume ?? 1 };
+
+      // 1. Morning Udhaar & Job Delivery Reminder
+      if (hhmm === (shopProfile.morningReminderTime || '11:00')) {
+        const key = `morning-${todayStr}-${hhmm}`;
+        if (lastAlertKeyRef.current !== key) {
+          lastAlertKeyRef.current = key;
+          const dueJobs = jobOrders.filter((j) => j.stage !== 'Delivered' && j.deliveryDate && j.deliveryDate <= todayStr);
+          const pendingUdhaar = customers.reduce((s, c) => s + Math.max(0, (c.ledger || []).reduce((a, l) => a + (Number(l.udhaar || 0) - Number(l.jama || 0)), 0)), 0);
+          const lowItems = items.filter((i) => i.stock <= i.minStock && i.minStock > 0);
+
+          const parts = [];
+          if (dueJobs.length > 0) parts.push(`आज ${dueJobs.length} जॉब ऑर्डर की डिलीवरी है।`);
+          if (pendingUdhaar > 0) parts.push(`कुल ${Math.round(pendingUdhaar)} रुपये उधारी बाकी है।`);
+          if (lowItems.length > 0) parts.push(`${lowItems.length} आइटम का स्टॉक कम है।`);
+
+          if (parts.length > 0) {
+            const msg = parts.join(' ');
+            triggerDesktopAlert('JJ Plast Works — Daily Reminder', `${dueJobs.length} Jobs Due • Udhaar ₹${Math.round(pendingUdhaar)} • ${lowItems.length} Low Stock`, `नमस्ते, जे जे प्लास्ट वर्क्स रिमाइंडर। ${msg}`, voiceOpts);
+            notify(`Daily Reminder: ${dueJobs.length} Jobs Due, ${lowItems.length} Low Stock`, 'info');
+          }
+        }
+      }
+
+      // 2. Evening Dukaan Closing (Aaj Ka Hisaab) Reminder
+      if (hhmm === (shopProfile.eveningClosingTime || '20:00')) {
+        const key = `evening-${todayStr}-${hhmm}`;
+        if (lastAlertKeyRef.current !== key) {
+          lastAlertKeyRef.current = key;
+          triggerDesktopAlert(
+            'JJ Plast Works — Dukaan Closing Reminder',
+            'Aaj Ka Hisaab (Galla Cash, UPI aur Auto-Backup) check kar lijiye.',
+            'शाम का समय हो गया है। कृपया आज का हिसाब और गल्ला क्लोजिंग चेक कर लीजिए।',
+            voiceOpts
+          );
+          notify('Dukaan Closing Reminder: Aaj Ka Hisaab check kar lein!', 'info');
+        }
+      }
+    };
+
+    const timer = setInterval(checkReminders, 45000);
+    return () => clearInterval(timer);
+  }, [loaded, shopProfile, jobOrders, customers, items]);
+
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'F1') { e.preventDefault(); setActiveTab('pos'); }
       else if (e.key === 'F2') { e.preventDefault(); setActiveTab('jobs'); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSpotlightOpen((o) => !o); }
-      else if (e.key === 'Escape') { setSpotlightOpen(false); setActiveDesignerBill(null); setActiveJobSlip(null); setReturnInvoice(null); }
+      else if (e.key === 'Escape') { setSpotlightOpen(false); setActiveDesignerBill(null); setActiveJobSlip(null); setReturnInvoice(null); setRateListOpen(false); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Remember Party-wise Fixed Rates whenever an invoice is saved for a Party
   const rememberPartyRates = (bill) => {
     if (!bill.customerId || !bill.items?.length) return;
     setPartyRates((prev) => {
@@ -190,7 +235,6 @@ export default function App() {
     });
   };
 
-  // Save or Update Final Invoice (Continuous Serial Number, Stock Delta, Partial Payment -> Khata, Party Rate Memory)
   const handleSaveInvoice = (draftBill, isEdit = false) => {
     let finalId = draftBill.id;
     if (!isEdit || !finalId) {
@@ -205,7 +249,6 @@ export default function App() {
       const oldBill = invoices.find((inv) => inv.id === finalId);
       setInvoices((prev) => prev.map((inv) => inv.id === finalId ? bill : inv));
 
-      // Adjust stock by delta (oldQty - newQty)
       if (oldBill) {
         setItems((prev) => prev.map((item) => {
           const oldQty = (oldBill.items || [])
@@ -219,7 +262,6 @@ export default function App() {
         }));
       }
 
-      // Sync customer ledger entry if bill existed there
       if (bill.customerId) {
         const dueAmt = bill.paymentMode === 'Udhaar'
           ? bill.grandTotal
@@ -244,11 +286,17 @@ export default function App() {
       notify(`Bill ${finalId} update ho gaya!`, 'success');
     } else {
       setInvoices((prev) => [bill, ...prev]);
+
+      // Track newly low-stock items for Hindi voice warning
+      const droppedLowNames = [];
       setItems((prev) => prev.map((item) => {
         const soldQty = (bill.items || [])
           .filter((bi) => (bi.id && bi.id === item.id) || bi.name.trim().toLowerCase() === item.name.trim().toLowerCase())
           .reduce((sum, bi) => sum + Number(bi.qty || 0), 0);
-        return soldQty > 0 ? { ...item, stock: Math.max(0, Number(item.stock || 0) - soldQty) } : item;
+        if (soldQty <= 0) return item;
+        const nextStock = Math.max(0, Number(item.stock || 0) - soldQty);
+        if (item.minStock > 0 && nextStock <= item.minStock) droppedLowNames.push(item.name);
+        return { ...item, stock: nextStock };
       }));
 
       if (bill.customerId) {
@@ -272,6 +320,11 @@ export default function App() {
         }));
       }
       notify(`Bill ${finalId} generate ho gaya!`, 'success');
+
+      if (shopProfile.voiceEnabled !== false && shopProfile.voiceOnBillSave !== false) {
+        const lowPart = droppedLowNames.length > 0 ? ` ध्यान दें, ${droppedLowNames[0]} का स्टॉक कम हो गया है।` : '';
+        speakHindi(`बिल सेव हो गया है। कुल राशि ${Math.round(bill.grandTotal)} रुपये।${lowPart}`, { enabled: true, volume: shopProfile.voiceVolume ?? 1 });
+      }
     }
 
     rememberPartyRates(bill);
@@ -279,7 +332,33 @@ export default function App() {
     setActiveDesignerBill(bill);
   };
 
-  // Save / Update Quotation (No stock or Khata impact)
+  // Mark Paid / Pending with exact paidDate tracking for Payment Speed Meter!
+  const handleToggleInvoiceStatus = (id) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setInvoices((prev) => prev.map((inv) => {
+      if (inv.id !== id) return inv;
+      const nextStatus = inv.status === 'PAID' ? 'PENDING' : 'PAID';
+      return {
+        ...inv,
+        status: nextStatus,
+        paidDate: nextStatus === 'PAID' ? today : null,
+        paidAmount: nextStatus === 'PAID' ? inv.grandTotal : 0,
+        balanceDue: nextStatus === 'PAID' ? 0 : inv.grandTotal,
+      };
+    }));
+  };
+
+  const handleDuplicateBill = (inv) => {
+    setEditingDoc({
+      ...inv,
+      id: null,
+      _isDuplicate: true,
+      date: new Date().toISOString().slice(0, 10),
+    });
+    setActiveTab('pos');
+    notify(`Bill ${inv.id} ke items naye bill me copy ho gaye!`, 'info');
+  };
+
   const handleSaveQuotation = (draftQuote, isEdit = false) => {
     let qId = draftQuote.id;
     if (!isEdit || !qId) {
@@ -313,6 +392,7 @@ export default function App() {
           date: new Date().toISOString().slice(0, 10),
           paymentMode: quote.customerId ? 'Udhaar' : 'Cash',
           paidAmount: quote.customerId ? 0 : quote.grandTotal,
+          paidDate: quote.customerId ? null : new Date().toISOString().slice(0, 10),
           status: quote.customerId ? 'PENDING' : 'PAID',
         };
         handleSaveInvoice(draftBill, false);
@@ -320,7 +400,6 @@ export default function App() {
     });
   };
 
-  // Sales Return / Credit Note -> Restores Stock + Adjusts Party Khata
   const handleSubmitSalesReturn = (ret) => {
     const nextCn = Number(shopProfile.nextCreditNoteNumber || 1);
     const cnId = formatSerialId('CN', nextCn, ret.date);
@@ -329,7 +408,6 @@ export default function App() {
     const record = { ...ret, id: cnId };
     setSalesReturns((prev) => [record, ...prev]);
 
-    // Add returned quantities back to Inventory stock
     setItems((prev) => prev.map((item) => {
       const retQty = (ret.items || [])
         .filter((ri) => (ri.id && ri.id === item.id) || ri.name.trim().toLowerCase() === item.name.trim().toLowerCase())
@@ -337,7 +415,6 @@ export default function App() {
       return retQty > 0 ? { ...item, stock: Number(item.stock || 0) + retQty } : item;
     }));
 
-    // Credit Party Khata if Adjust in Khata
     if (ret.refundMode === 'Adjust in Khata' && ret.customerId) {
       setCustomers((prev) => prev.map((c) => c.id === ret.customerId ? {
         ...c,
@@ -364,58 +441,62 @@ export default function App() {
     setActiveDesignerBill((prev) => prev && prev.id === docId ? { ...prev, ...contact } : prev);
   };
 
-  // Supplier Purchase (Stock In) -> Auto Stock Increase + Supplier Khata + Expense log
+  // When Khata Jama or Hisaab Clear settles a party's balance, auto-stamp paidDate on their pending bills!
+  const settlePartyPendingInvoices = (customerId, paymentDate, clearAll = false, paidAmountNow = 0) => {
+    if (!customerId) return;
+    setInvoices((prev) => {
+      let remaining = Number(paidAmountNow || 0);
+      // Oldest pending bills first
+      const copy = [...prev];
+      for (let i = copy.length - 1; i >= 0; i--) {
+        const inv = copy[i];
+        if (inv.customerId === customerId && inv.status !== 'PAID') {
+          if (clearAll) {
+            copy[i] = { ...inv, status: 'PAID', paidDate: paymentDate, paidAmount: inv.grandTotal, balanceDue: 0 };
+          } else if (remaining > 0) {
+            const due = Math.max(0, Number(inv.grandTotal || 0) - Number(inv.paidAmount || 0));
+            if (remaining >= due) {
+              remaining -= due;
+              copy[i] = { ...inv, status: 'PAID', paidDate: paymentDate, paidAmount: inv.grandTotal, balanceDue: 0 };
+            } else {
+              copy[i] = { ...inv, status: 'PARTIAL', paidAmount: Number(inv.paidAmount || 0) + remaining, balanceDue: due - remaining };
+              remaining = 0;
+            }
+          }
+        }
+      }
+      return copy;
+    });
+  };
+
   const handleRecordSupplierPurchase = ({ date, supplierId, itemId, qty, unitCost, total, paid, mode }) => {
     const item = items.find((i) => i.id === itemId);
     const sup = suppliers.find((s) => s.id === supplierId);
     const itemLabel = item ? item.name : 'Stock Item';
     const supLabel = sup ? sup.name : 'Direct Market';
 
-    // Increase Inventory stock + update purchase price
     setItems((prev) => prev.map((i) => i.id === itemId ? { ...i, stock: Number(i.stock || 0) + qty, purchase: unitCost } : i));
 
-    // If supplier selected, record in Supplier Khata
     if (sup) {
-      const ledgerItems = [
-        { id: `PUR-${Date.now().toString().slice(-4)}`, date, particular: `${itemLabel} x${qty} @ ₹${unitCost}`, billed: total, paid: paid, mode },
-      ];
+      const ledgerItems = [{ id: `PUR-${Date.now().toString().slice(-4)}`, date, particular: `${itemLabel} x${qty} @ ₹${unitCost}`, billed: total, paid, mode }];
       setSuppliers((prev) => prev.map((s) => s.id === sup.id ? { ...s, ledger: [...ledgerItems, ...(s.ledger || [])] } : s));
     }
 
-    // Record in Purchase & Expenses list (for direct / non-supplier paid amount so Day Book never double-counts supplier paid!)
-    if (!sup) {
-      setExpenses((prev) => [{
-        id: `PUR-${Date.now().toString().slice(-4)}`,
-        date,
-        title: `Stock-In: ${itemLabel} x${qty} (${supLabel})`,
-        category: 'Supplier Purchase',
-        amount: total,
-        mode,
-      }, ...prev]);
-    } else {
-      setExpenses((prev) => [{
-        id: `PUR-${Date.now().toString().slice(-4)}`,
-        date,
-        title: `Stock-In (${supLabel}): ${itemLabel} x${qty}`,
-        category: 'Supplier Purchase',
-        amount: total,
-        mode: 'Udhaar', // actual cash out tracked via supplier ledger paid so DayBook counts once!
-      }, ...prev]);
-    }
+    setExpenses((prev) => [{
+      id: `PUR-${Date.now().toString().slice(-4)}`,
+      date,
+      title: sup ? `Stock-In (${supLabel}): ${itemLabel} x${qty}` : `Stock-In: ${itemLabel} x${qty} (${supLabel})`,
+      category: 'Supplier Purchase',
+      amount: total,
+      mode: sup ? 'Udhaar' : mode,
+    }, ...prev]);
     notify(`Stock +${qty} (${itemLabel}) badh gaya!`, 'success');
   };
 
   const handlePaySupplier = (supId, amt, mode, date, note) => {
     setSuppliers((prev) => prev.map((s) => s.id === supId ? {
       ...s,
-      ledger: [{
-        id: `SPAY-${Date.now().toString().slice(-4)}`,
-        date,
-        particular: `${mode} Payment${note ? ` — ${note}` : ''}`,
-        billed: 0,
-        paid: amt,
-        mode,
-      }, ...(s.ledger || [])],
+      ledger: [{ id: `SPAY-${Date.now().toString().slice(-4)}`, date, particular: `${mode} Payment${note ? ` — ${note}` : ''}`, billed: 0, paid: amt, mode }, ...(s.ledger || [])],
     } : s));
     notify(`Supplier payment ₹${amt} save ho gaya!`, 'success');
   };
@@ -424,141 +505,76 @@ export default function App() {
   const handleDeleteInvoice = (id) => {
     runProtected('Delete Bill', () => {
       askConfirm({
-        title: 'Delete Invoice?',
-        message: `Kya aap sach me Bill ${id} delete karna chahte hain?`,
-        confirmText: 'Delete Bill',
-        danger: true,
-        onConfirm: () => {
-          setInvoices((p) => p.filter((i) => i.id !== id));
-          notify(`Bill ${id} delete ho gaya.`, 'info');
-        },
+        title: 'Delete Invoice?', message: `Kya aap sach me Bill ${id} delete karna chahte hain?`, confirmText: 'Delete Bill', danger: true,
+        onConfirm: () => { setInvoices((p) => p.filter((i) => i.id !== id)); notify(`Bill ${id} delete ho gaya.`, 'info'); },
       });
     });
   };
-
   const handleDeleteQuote = (id) => {
     askConfirm({
-      title: 'Delete Quotation?',
-      message: `Quotation ${id} delete karna hai?`,
-      confirmText: 'Delete',
-      danger: true,
-      onConfirm: () => {
-        setQuotations((p) => p.filter((q) => q.id !== id));
-        notify(`Quotation ${id} delete ho gaya.`, 'info');
-      },
+      title: 'Delete Quotation?', message: `Quotation ${id} delete karna hai?`, confirmText: 'Delete', danger: true,
+      onConfirm: () => { setQuotations((p) => p.filter((q) => q.id !== id)); notify(`Quotation ${id} delete ho gaya.`, 'info'); },
     });
   };
-
   const handleDeleteItem = (id, name) => {
     runProtected('Delete Item', () => {
       askConfirm({
-        title: 'Delete Inventory Item?',
-        message: `"${name}" ko inventory se delete karna hai?`,
-        confirmText: 'Delete',
-        danger: true,
-        onConfirm: () => {
-          setItems((p) => p.filter((i) => i.id !== id));
-          notify(`${name} delete ho gaya.`, 'info');
-        },
+        title: 'Delete Inventory Item?', message: `"${name}" ko inventory se delete karna hai?`, confirmText: 'Delete', danger: true,
+        onConfirm: () => { setItems((p) => p.filter((i) => i.id !== id)); notify(`${name} delete ho gaya.`, 'info'); },
       });
     });
   };
-
   const handleDeleteCustomer = (id, name) => {
     runProtected('Delete Party', () => {
       askConfirm({
-        title: 'Delete Party?',
-        message: `"${name}" aur unka poora khata delete karna hai?`,
-        confirmText: 'Delete Party',
-        danger: true,
-        onConfirm: () => {
-          setCustomers((p) => p.filter((c) => c.id !== id));
-          notify(`${name} delete ho gaya.`, 'info');
-        },
+        title: 'Delete Party?', message: `"${name}" aur unka poora khata delete karna hai?`, confirmText: 'Delete Party', danger: true,
+        onConfirm: () => { setCustomers((p) => p.filter((c) => c.id !== id)); notify(`${name} delete ho gaya.`, 'info'); },
       });
     });
   };
-
   const handleDeleteSupplier = (id, name) => {
     runProtected('Delete Supplier', () => {
       askConfirm({
-        title: 'Delete Supplier?',
-        message: `Supplier "${name}" ko delete karna hai?`,
-        confirmText: 'Delete',
-        danger: true,
-        onConfirm: () => {
-          setSuppliers((p) => p.filter((s) => s.id !== id));
-          notify(`Supplier ${name} delete ho gaya.`, 'info');
-        },
+        title: 'Delete Supplier?', message: `Supplier "${name}" ko delete karna hai?`, confirmText: 'Delete', danger: true,
+        onConfirm: () => { setSuppliers((p) => p.filter((s) => s.id !== id)); notify(`Supplier ${name} delete ho gaya.`, 'info'); },
       });
     });
   };
-
   const handleDeleteJob = (id) => {
     runProtected('Delete Job Order', () => {
       askConfirm({
-        title: 'Delete Job Order?',
-        message: `Job Order ${id} delete karna hai?`,
-        confirmText: 'Delete',
-        danger: true,
-        onConfirm: () => {
-          setJobOrders((p) => p.filter((j) => j.id !== id));
-          notify(`Job ${id} delete ho gaya.`, 'info');
-        },
+        title: 'Delete Job Order?', message: `Job Order ${id} delete karna hai?`, confirmText: 'Delete', danger: true,
+        onConfirm: () => { setJobOrders((p) => p.filter((j) => j.id !== id)); notify(`Job ${id} delete ho gaya.`, 'info'); },
       });
     });
   };
-
   const handleDeleteExpense = (id) => {
     runProtected('Delete Expense', () => {
       askConfirm({
-        title: 'Delete Entry?',
-        message: 'Is expense / purchase entry ko delete karna hai?',
-        confirmText: 'Delete',
-        danger: true,
-        onConfirm: () => {
-          setExpenses((p) => p.filter((e) => e.id !== id));
-          notify('Entry delete ho gayi.', 'info');
-        },
+        title: 'Delete Entry?', message: 'Is expense / purchase entry ko delete karna hai?', confirmText: 'Delete', danger: true,
+        onConfirm: () => { setExpenses((p) => p.filter((e) => e.id !== id)); notify('Entry delete ho gayi.', 'info'); },
       });
     });
   };
-
   const handleDeleteLedgerRow = (cid, idx) => {
     runProtected('Delete Ledger Entry', () => {
       askConfirm({
-        title: 'Delete Ledger Entry?',
-        message: 'Is Khata entry ko delete karna hai?',
-        confirmText: 'Delete',
-        danger: true,
-        onConfirm: () => {
-          setCustomers((p) => p.map((c) => c.id === cid ? { ...c, ledger: c.ledger.filter((_, i) => i !== idx) } : c));
-          notify('Ledger entry delete ho gayi.', 'info');
-        },
+        title: 'Delete Ledger Entry?', message: 'Is Khata entry ko delete karna hai?', confirmText: 'Delete', danger: true,
+        onConfirm: () => { setCustomers((p) => p.map((c) => c.id === cid ? { ...c, ledger: c.ledger.filter((_, i) => i !== idx) } : c)); notify('Ledger entry delete ho gayi.', 'info'); },
       });
     });
   };
-
   const handleResetAllData = () => {
     runProtected('Reset All Data', () => {
       askConfirm({
         title: 'Reset All Data to Zero (₹0)?',
-        message: 'Saare Items, Parties, Bills, Quotations, Suppliers, Job Orders aur Expenses clear ho jayenge. Shop Profile & UPI QR safe rahega.',
-        confirmText: 'Yes, Reset to ₹0',
-        danger: true,
+        message: 'Saare Items, Parties, Bills, Quotations, Suppliers, Job Orders aur Expenses clear ho jayenge. Shop Profile, Stamp & UPI QR safe rahega.',
+        confirmText: 'Yes, Reset to ₹0', danger: true,
         onConfirm: () => {
-          setItems([]);
-          setCustomers([]);
-          setInvoices([]);
-          setQuotations([]);
-          setSalesReturns([]);
-          setSuppliers([]);
-          setJobOrders([]);
-          setExpenses([]);
-          setPartyRates({});
+          setItems([]); setCustomers([]); setInvoices([]); setQuotations([]); setSalesReturns([]);
+          setSuppliers([]); setJobOrders([]); setExpenses([]); setPartyRates({});
           setShopProfile((p) => ({ ...p, nextInvoiceNumber: 1, nextQuotationNumber: 1, nextCreditNoteNumber: 1 }));
-          setActiveDesignerBill(null);
-          setActiveJobSlip(null);
+          setActiveDesignerBill(null); setActiveJobSlip(null);
           notify('App poora clean (₹0) ho gaya hai!', 'success');
         },
       });
@@ -571,12 +587,12 @@ export default function App() {
     quotations: 'Quotations / Rate Estimates',
     excel: 'Party Excel / List & Auto Quantity Tally',
     daybook: 'Aaj Ka Hisaab (Day Book & Galla Closing)',
-    jobs: 'Job Orders & Raincoat Repair',
-    inventory: 'Inventory & Stock',
-    khata: 'Khata Book (Udhaar & Hisaab Clear)',
+    jobs: 'Job Orders & Printing Checklist',
+    inventory: 'Inventory, Stock & Rate List',
+    khata: 'Khata Book (Trust, Profit & Payment Speed)',
     suppliers: 'Stock-In Purchase & Supplier Khata',
     reports: 'GST (CGST/SGST/IGST) & Tax Reports',
-    settings: 'Settings, Serial No, Backup & PIN Lock',
+    settings: 'Settings, Stamp, Voice & PIN Lock',
     about: 'About JJ Plast Works',
   };
 
@@ -585,7 +601,7 @@ export default function App() {
   const openQuotesCount = quotations.filter((q) => q.status !== 'CONVERTED').length;
 
   return (
-    <div className="flex min-h-screen bg-[#090B10] text-slate-100">
+    <div className="flex min-h-screen bg-[#FFFDF5] text-stone-900">
       <Sidebar
         shopProfile={shopProfile}
         activeTab={activeTab}
@@ -596,18 +612,33 @@ export default function App() {
         appVersion={appInfo.version}
       />
 
-      <main className={`flex-1 flex flex-col min-w-0 ${activeDesignerBill || activeJobSlip ? 'no-print' : ''}`}>
-        <header className="no-print h-16 px-6 border-b border-slate-800/80 bg-[#0D1017]/90 backdrop-blur flex items-center justify-between gap-4 sticky top-0 z-20">
+      <main className={`flex-1 flex flex-col min-w-0 ${activeDesignerBill || activeJobSlip || rateListOpen ? 'no-print' : ''}`}>
+        <header className="no-print h-16 px-6 border-b border-amber-200 bg-[#FFFDF5]/95 backdrop-blur flex items-center justify-between gap-4 sticky top-0 z-20">
           <div className="min-w-0">
-            <h2 className="text-lg font-extrabold text-white truncate">{titles[activeTab]}</h2>
-            <p className="text-[11px] text-slate-400">
-              {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })} • <span className="text-emerald-400 font-semibold">Shop Open</span>
+            <h2 className="text-lg font-black text-stone-900 truncate">{titles[activeTab]}</h2>
+            <p className="text-[11px] text-stone-500 font-medium">
+              {new Date().toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'short', year: 'numeric' })} • <span className="text-emerald-700 font-bold">Shop Open</span>
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <button onClick={() => setSpotlightOpen(true)} className="hidden lg:flex items-center gap-2 px-3 py-2 rounded-xl bg-[#141923] border border-slate-800 text-xs text-slate-400 w-44 justify-between">
-              <span className="flex items-center gap-1.5"><Search className="w-3.5 h-3.5" /> Search...</span>
-              <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 font-mono">Ctrl+K</kbd>
+            <button onClick={() => setSpotlightOpen(true)} className="hidden lg:flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-amber-200 text-xs text-stone-500 w-44 justify-between shadow-sm">
+              <span className="flex items-center gap-1.5"><Search className="w-3.5 h-3.5 text-amber-600" /> Search...</span>
+              <kbd className="text-[10px] px-1.5 py-0.5 rounded bg-[#FAF3DC] text-stone-700 font-mono">Ctrl+K</kbd>
+            </button>
+            <button
+              onClick={() => {
+                const next = shopProfile.voiceEnabled === false;
+                setShopProfile((p) => ({ ...p, voiceEnabled: next }));
+                notify(next ? 'Hindi Voice Reminders ON!' : 'Voice Reminders Muted.', 'info');
+              }}
+              title={shopProfile.voiceEnabled !== false ? 'Hindi Voice ON — Click to Mute' : 'Voice Muted — Click to Turn ON'}
+              className={`p-2 rounded-xl border text-xs font-bold ${
+                shopProfile.voiceEnabled !== false
+                  ? 'bg-amber-100 border-amber-300 text-amber-900'
+                  : 'bg-white border-amber-200 text-stone-400'
+              }`}
+            >
+              {shopProfile.voiceEnabled !== false ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
             </button>
             {shopProfile.adminPin && (
               <button
@@ -615,17 +646,17 @@ export default function App() {
                 title={adminLocked ? 'Admin Locked — Click to Unlock' : 'Admin Unlocked — Click to Lock Counter'}
                 className={`px-3 py-2 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 ${
                   adminLocked
-                    ? 'bg-amber-500/15 border-amber-400/50 text-amber-300'
-                    : 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
+                    ? 'bg-amber-200 border-amber-400 text-amber-950'
+                    : 'bg-emerald-100 border-emerald-300 text-emerald-900'
                 }`}
               >
                 {adminLocked ? <><Lock className="w-3.5 h-3.5" /> Locked</> : <><Unlock className="w-3.5 h-3.5" /> Admin</>}
               </button>
             )}
-            <button onClick={() => setActiveTab('excel')} className="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 hover:bg-emerald-500 hover:text-black font-extrabold text-xs flex items-center gap-1.5">
+            <button onClick={() => setActiveTab('excel')} className="px-3 py-2 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 hover:bg-emerald-600 hover:text-white font-extrabold text-xs flex items-center gap-1.5">
               <FileSpreadsheet className="w-4 h-4" /> Party List
             </button>
-            <button onClick={() => { setEditingDoc(null); setActiveTab('pos'); }} className="px-4 py-2 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-black font-extrabold text-xs flex items-center gap-1.5">
+            <button onClick={() => { setEditingDoc(null); setActiveTab('pos'); }} className="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-black text-xs flex items-center gap-1.5 shadow-sm border border-amber-500/40">
               <Plus className="w-4 h-4" /> NEW BILL [F1]
             </button>
           </div>
@@ -640,10 +671,11 @@ export default function App() {
               jobOrders={jobOrders}
               expenses={expenses}
               setActiveTab={setActiveTab}
-              onToggleInvoiceStatus={(id) => setInvoices((p) => p.map((i) => i.id === id ? { ...i, status: i.status === 'PAID' ? 'PENDING' : 'PAID' } : i))}
+              onToggleInvoiceStatus={handleToggleInvoiceStatus}
               onDeleteInvoice={handleDeleteInvoice}
               onViewBill={setActiveDesignerBill}
               onEditBill={(inv) => { setEditingDoc(inv); setActiveTab('pos'); }}
+              onDuplicateBill={handleDuplicateBill}
               onSalesReturn={(inv) => setReturnInvoice(inv)}
               adminLocked={adminLocked}
             />
@@ -653,12 +685,14 @@ export default function App() {
               shopProfile={shopProfile}
               items={items}
               customers={customers}
+              invoices={invoices}
               partyRates={partyRates}
               editingDoc={editingDoc}
               onCancelEdit={() => setEditingDoc(null)}
               onSaveInvoice={handleSaveInvoice}
               onSaveQuotation={handleSaveQuotation}
               onNotify={notify}
+              adminLocked={adminLocked}
             />
           )}
           {activeTab === 'quotations' && (
@@ -710,6 +744,7 @@ export default function App() {
               onSaveItem={(item, isEdit) => { setItems((p) => isEdit ? p.map((i) => i.id === item.id ? item : i) : [item, ...p]); notify(isEdit ? 'Item updated!' : 'New item added!', 'success'); }}
               onDeleteItem={handleDeleteItem}
               onRestockItem={(id, qty) => { setItems((p) => p.map((i) => i.id === id ? { ...i, stock: Number(i.stock || 0) + qty } : i)); notify(`Stock +${qty} updated!`, 'success'); }}
+              onOpenRateList={() => setRateListOpen(true)}
               onNotify={notify}
               adminLocked={adminLocked}
             />
@@ -718,6 +753,8 @@ export default function App() {
             <KhataBook
               shopProfile={shopProfile}
               customers={customers}
+              invoices={invoices}
+              items={items}
               onSaveCustomer={(cust, isEdit) => { setCustomers((p) => isEdit ? p.map((c) => c.id === cust.id ? cust : c) : [cust, ...p]); notify(isEdit ? 'Party updated!' : 'New party added!', 'success'); }}
               onDeleteCustomer={handleDeleteCustomer}
               onRecordJama={(cid, amt, mode, date, note) => {
@@ -725,6 +762,7 @@ export default function App() {
                   ...c,
                   ledger: [{ id: `PMT-${Date.now().toString().slice(-4)}`, date, particular: `${mode} Payment Received (Jama)${note ? ` — ${note}` : ''}`, udhaar: 0, jama: amt, cashReceived: amt, mode, status: 'Received' }, ...(c.ledger || [])],
                 } : c));
+                settlePartyPendingInvoices(cid, date, false, amt);
                 notify(`Jama ₹${amt} (${mode}) save ho gaya!`, 'success');
               }}
               onClearHisaab={(cid, rec, disc, mode, date) => {
@@ -732,11 +770,13 @@ export default function App() {
                   ...c,
                   ledger: [{ id: `CLR-${Date.now().toString().slice(-4)}`, date, particular: `Hisaab Clear (${mode} ₹${rec} + Chhoot ₹${disc})`, udhaar: 0, jama: rec + disc, cashReceived: rec, mode, status: 'Cleared' }, ...(c.ledger || [])],
                 } : c));
+                settlePartyPendingInvoices(cid, date, true, rec + disc);
                 notify('Party ka Hisaab ₹0 clear ho gaya!', 'success');
               }}
               onEditLedgerRow={(cid, idx, upd) => { setCustomers((p) => p.map((c) => c.id === cid ? { ...c, ledger: c.ledger.map((r, i) => i === idx ? upd : r) } : c)); notify('Ledger entry updated!', 'success'); }}
               onDeleteLedgerRow={handleDeleteLedgerRow}
               onNotify={notify}
+              adminLocked={adminLocked}
             />
           )}
           {activeTab === 'suppliers' && (
@@ -806,6 +846,7 @@ export default function App() {
       />
       <JobSlipModal job={activeJobSlip} shopProfile={shopProfile} onClose={() => setActiveJobSlip(null)} onNotify={notify} />
       <SalesReturnModal invoice={returnInvoice} onSubmitReturn={handleSubmitSalesReturn} onClose={() => setReturnInvoice(null)} />
+      <RateListModal open={rateListOpen} items={items} shopProfile={shopProfile} onClose={() => setRateListOpen(false)} onNotify={notify} />
 
       <ConfirmModal config={confirmConfig} onClose={() => setConfirmConfig(null)} />
       <PinModal
@@ -819,32 +860,32 @@ export default function App() {
       <ToastBanner toast={toast} onDismiss={() => setToast(null)} />
 
       {spotlightOpen && (
-        <div className="no-print fixed inset-0 bg-black/70 z-50 flex items-start justify-center pt-24 p-4">
-          <div className="bg-[#141923] border border-yellow-400/50 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
-            <div className="flex items-center px-4 py-3 border-b border-slate-800 gap-2">
-              <Search className="w-4 h-4 text-yellow-400" />
-              <input autoFocus value={spotlightQuery} onChange={(e) => setSpotlightQuery(e.target.value)} placeholder="Search item, party, quotation, or bill ID..." className="flex-1 bg-transparent text-sm text-white outline-none" />
-              <button onClick={() => setSpotlightOpen(false)}><X className="w-4 h-4 text-slate-400" /></button>
+        <div className="no-print fixed inset-0 bg-stone-950/55 z-50 flex items-start justify-center pt-24 p-4">
+          <div className="bg-white border-2 border-amber-400 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
+            <div className="flex items-center px-4 py-3 border-b border-amber-200 gap-2 bg-[#FFFDF5]">
+              <Search className="w-4 h-4 text-amber-600" />
+              <input autoFocus value={spotlightQuery} onChange={(e) => setSpotlightQuery(e.target.value)} placeholder="Search item, party, quotation, or bill ID..." className="flex-1 bg-transparent text-sm text-stone-900 outline-none" />
+              <button onClick={() => setSpotlightOpen(false)}><X className="w-4 h-4 text-stone-500" /></button>
             </div>
             <div className="max-h-72 overflow-y-auto p-3 space-y-1.5 text-xs">
               {items.filter((i) => i.name.toLowerCase().includes(spotlightQuery.toLowerCase())).slice(0, 4).map((i) => (
-                <button key={i.id} onClick={() => { setActiveTab('inventory'); setSpotlightOpen(false); }} className="w-full text-left p-2.5 rounded-xl hover:bg-slate-800 flex justify-between">
-                  <span className="font-semibold text-white">{i.name}</span><span className="text-yellow-400">Stock: {i.stock}</span>
+                <button key={i.id} onClick={() => { setActiveTab('inventory'); setSpotlightOpen(false); }} className="w-full text-left p-2.5 rounded-xl hover:bg-amber-50 flex justify-between">
+                  <span className="font-bold text-stone-900">{i.name}</span><span className="text-amber-700 font-bold">Stock: {i.stock}</span>
                 </button>
               ))}
               {customers.filter((c) => c.name.toLowerCase().includes(spotlightQuery.toLowerCase())).slice(0, 4).map((c) => (
-                <button key={c.id} onClick={() => { setActiveTab('khata'); setSpotlightOpen(false); }} className="w-full text-left p-2.5 rounded-xl hover:bg-slate-800 flex justify-between">
-                  <span className="font-semibold text-white">{c.name}</span><span className="text-emerald-400">Party Khata</span>
+                <button key={c.id} onClick={() => { setActiveTab('khata'); setSpotlightOpen(false); }} className="w-full text-left p-2.5 rounded-xl hover:bg-amber-50 flex justify-between">
+                  <span className="font-bold text-stone-900">{c.name}</span><span className="text-emerald-700 font-bold">Party Khata</span>
                 </button>
               ))}
               {invoices.filter((inv) => inv.id.toLowerCase().includes(spotlightQuery.toLowerCase()) || inv.customerName.toLowerCase().includes(spotlightQuery.toLowerCase())).slice(0, 4).map((inv) => (
-                <button key={inv.id} onClick={() => { setActiveDesignerBill(inv); setSpotlightOpen(false); }} className="w-full text-left p-2.5 rounded-xl hover:bg-slate-800 flex justify-between">
-                  <span className="font-mono text-yellow-300">{inv.id} — {inv.customerName}</span><span className="text-slate-300">Open Bill</span>
+                <button key={inv.id} onClick={() => { setActiveDesignerBill(inv); setSpotlightOpen(false); }} className="w-full text-left p-2.5 rounded-xl hover:bg-amber-50 flex justify-between">
+                  <span className="font-mono text-amber-800 font-bold">{inv.id} — {inv.customerName}</span><span className="text-stone-600">Open Bill</span>
                 </button>
               ))}
               {quotations.filter((q) => q.id.toLowerCase().includes(spotlightQuery.toLowerCase()) || q.customerName.toLowerCase().includes(spotlightQuery.toLowerCase())).slice(0, 3).map((q) => (
-                <button key={q.id} onClick={() => { setActiveDesignerBill(q); setSpotlightOpen(false); }} className="w-full text-left p-2.5 rounded-xl hover:bg-slate-800 flex justify-between">
-                  <span className="font-mono text-sky-300">{q.id} — {q.customerName}</span><span className="text-slate-300">Quotation</span>
+                <button key={q.id} onClick={() => { setActiveDesignerBill(q); setSpotlightOpen(false); }} className="w-full text-left p-2.5 rounded-xl hover:bg-amber-50 flex justify-between">
+                  <span className="font-mono text-sky-700 font-bold">{q.id} — {q.customerName}</span><span className="text-stone-600">Quotation</span>
                 </button>
               ))}
             </div>

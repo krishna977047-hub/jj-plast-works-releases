@@ -7,7 +7,8 @@ contextBridge.exposeInMainWorld('jjPlastAPI', {
   saveDB: (data) => ipcRenderer.invoke('db:save', data),
   backupDB: (data) => ipcRenderer.invoke('db:backup', data),
   openAutoBackupFolder: () => ipcRenderer.invoke('backup:openFolder'),
-  saveInvoicePDF: (filename) => ipcRenderer.invoke('pdf:save', { filename }),
+  saveInvoicePDF: (filename, pageSize = 'A4') => ipcRenderer.invoke('pdf:save', { filename, pageSize }),
+  showNotification: (title, body) => ipcRenderer.invoke('notify:show', { title, body }),
   checkForUpdates: () => ipcRenderer.invoke('updater:check'),
   installUpdate: () => ipcRenderer.invoke('updater:install'),
   onUpdateStatus: (cb) => {

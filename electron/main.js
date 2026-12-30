@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -138,7 +138,7 @@ function createWindow() {
     height: 860,
     minWidth: 1080,
     minHeight: 680,
-    backgroundColor: '#090B10',
+    backgroundColor: '#FFFDF5',
     title: 'JJ Plast Works — ID Card & PVC ERP',
     icon: path.join(__dirname, '../build/icon.ico'),
     autoHideMenuBar: true,
@@ -249,11 +249,27 @@ ipcMain.handle('backup:openFolder', async () => {
   }
 });
 
-ipcMain.handle('pdf:save', async (_e, { filename }) => {
+ipcMain.handle('notify:show', async (_e, { title, body }) => {
+  try {
+    if (Notification.isSupported()) {
+      new Notification({
+        title: title || 'JJ Plast Works ERP',
+        body: body || '',
+        icon: path.join(__dirname, '../build/icon.ico'),
+      }).show();
+      return { ok: true };
+    }
+    return { ok: false };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+
+ipcMain.handle('pdf:save', async (_e, { filename, pageSize }) => {
   try {
     const safeName = String(filename || 'JJ-Plast-Invoice.pdf').replace(/[\\/:*?"<>|]/g, '-');
     const { filePath } = await dialog.showSaveDialog(mainWindow, {
-      title: 'Save Bill as A4 PDF',
+      title: `Save ${pageSize === 'A5' ? 'A5' : 'A4'} PDF`,
       defaultPath: path.join(app.getPath('downloads'), safeName),
       filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
     });
@@ -262,8 +278,8 @@ ipcMain.handle('pdf:save', async (_e, { filename }) => {
 
     const pdfBuffer = await mainWindow.webContents.printToPDF({
       printBackground: true,
-      pageSize: 'A4',
-      margins: { top: 0.3, bottom: 0.3, left: 0.3, right: 0.3 },
+      pageSize: pageSize === 'A5' ? 'A5' : 'A4',
+      margins: { top: 0.25, bottom: 0.25, left: 0.25, right: 0.25 },
     });
     fs.writeFileSync(filePath, pdfBuffer);
     shell.showItemInFolder(filePath);

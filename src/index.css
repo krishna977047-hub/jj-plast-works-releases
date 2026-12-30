@@ -3,10 +3,14 @@
 @tailwind utilities;
 
 @layer base {
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: #0D1017; }
-  ::-webkit-scrollbar-thumb { background: #2A3244; border-radius: 999px; }
-  ::-webkit-scrollbar-thumb:hover { background: #FACC15; }
+  body {
+    background-color: #FFFDF5;
+    color: #1C1917;
+  }
+  ::-webkit-scrollbar { width: 7px; height: 7px; }
+  ::-webkit-scrollbar-track { background: #FAF3DC; }
+  ::-webkit-scrollbar-thumb { background: #D9B85B; border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: #CA8A04; }
 }
 
 @media print {
@@ -43,5 +47,10 @@
     max-width: 100% !important;
     width: 100% !important;
     margin: 0 !important;
+  }
+  .print-a5 {
+    max-width: 148mm !important;
+    margin: 0 auto !important;
+    font-size: 11px !important;
   }
 }
