@@ -26,6 +26,8 @@ import { speakHindi, triggerDesktopAlert } from './utils/voice';
 const STORAGE_KEY = 'jj_plast_works_erp_v32';
 const LEGACY_KEYS = ['jj_plast_works_erp_v31', 'jj_plast_works_erp_v30', 'jj_plast_works_erp_v26', 'jj_plast_works_erp_v25'];
 
+const nowTimeStr = () => new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+
 export default function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [shopProfile, setShopProfile] = useState(DEFAULT_SHOP_PROFILE);
@@ -37,6 +39,7 @@ export default function App() {
   const [suppliers, setSuppliers] = useState(INITIAL_SUPPLIERS);
   const [jobOrders, setJobOrders] = useState(INITIAL_JOB_ORDERS);
   const [expenses, setExpenses] = useState(INITIAL_EXPENSES);
+  const [directCashIns, setDirectCashIns] = useState([]);
   const [partyRates, setPartyRates] = useState({});
 
   const [editingDoc, setEditingDoc] = useState(null);
@@ -53,7 +56,7 @@ export default function App() {
   const [confirmConfig, setConfirmConfig] = useState(null);
   const lastAlertKeyRef = useRef('');
 
-  const [appInfo, setAppInfo] = useState({ version: '3.7.2', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.7.4', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -134,10 +137,11 @@ export default function App() {
           if (saved.suppliers) setSuppliers(saved.suppliers);
           if (saved.jobOrders) setJobOrders(saved.jobOrders);
           if (saved.expenses) setExpenses(saved.expenses);
+          if (saved.directCashIns) setDirectCashIns(saved.directCashIns);
           if (saved.partyRates) setPartyRates(saved.partyRates);
         } else {
           setItems([]); setCustomers([]); setInvoices([]); setQuotations([]);
-          setSalesReturns([]); setSuppliers([]); setJobOrders([]); setExpenses([]); setPartyRates({});
+          setSalesReturns([]); setSuppliers([]); setJobOrders([]); setExpenses([]); setDirectCashIns([]); setPartyRates({});
         }
       }
       setLoaded(true);
@@ -154,12 +158,12 @@ export default function App() {
   useEffect(() => {
     if (!loaded) return;
     const payload = {
-      shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, partyRates,
+      shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates,
       cleanResetV35Done: true,
     };
     if (window.jjPlastAPI?.saveDB) window.jjPlastAPI.saveDB(payload);
     else localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-  }, [shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, partyRates, loaded]);
+  }, [shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates, loaded]);
 
   // Hindi Voice Reminder & Windows Notification Scheduler (checks every 45s)
   useEffect(() => {
@@ -243,7 +247,7 @@ export default function App() {
       setShopProfile((p) => ({ ...p, nextInvoiceNumber: nextNum + 1 }));
     }
 
-    const bill = { ...draftBill, id: finalId, isQuotation: false };
+    const bill = { ...draftBill, id: finalId, isQuotation: false, createdTime: draftBill.createdTime || nowTimeStr() };
 
     if (isEdit) {
       const oldBill = invoices.find((inv) => inv.id === finalId);
@@ -405,7 +409,7 @@ export default function App() {
     const cnId = formatSerialId('CN', nextCn, ret.date);
     setShopProfile((p) => ({ ...p, nextCreditNoteNumber: nextCn + 1 }));
 
-    const record = { ...ret, id: cnId };
+    const record = { ...ret, id: cnId, createdTime: nowTimeStr() };
     setSalesReturns((prev) => [record, ...prev]);
 
     setItems((prev) => prev.map((item) => {
@@ -478,7 +482,7 @@ export default function App() {
     setItems((prev) => prev.map((i) => i.id === itemId ? { ...i, stock: Number(i.stock || 0) + qty, purchase: unitCost } : i));
 
     if (sup) {
-      const ledgerItems = [{ id: `PUR-${Date.now().toString().slice(-4)}`, date, particular: `${itemLabel} x${qty} @ ₹${unitCost}`, billed: total, paid, mode }];
+      const ledgerItems = [{ id: `PUR-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `${itemLabel} x${qty} @ ₹${unitCost}`, billed: total, paid, mode }];
       setSuppliers((prev) => prev.map((s) => s.id === sup.id ? { ...s, ledger: [...ledgerItems, ...(s.ledger || [])] } : s));
     }
 
@@ -496,7 +500,7 @@ export default function App() {
   const handlePaySupplier = (supId, amt, mode, date, note) => {
     setSuppliers((prev) => prev.map((s) => s.id === supId ? {
       ...s,
-      ledger: [{ id: `SPAY-${Date.now().toString().slice(-4)}`, date, particular: `${mode} Payment${note ? ` — ${note}` : ''}`, billed: 0, paid: amt, mode }, ...(s.ledger || [])],
+      ledger: [{ id: `SPAY-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `${mode} Payment${note ? ` — ${note}` : ''}`, billed: 0, paid: amt, mode }, ...(s.ledger || [])],
     } : s));
     notify(`Supplier payment ₹${amt} save ho gaya!`, 'success');
   };
@@ -572,7 +576,7 @@ export default function App() {
         confirmText: 'Yes, Reset to ₹0', danger: true,
         onConfirm: () => {
           setItems([]); setCustomers([]); setInvoices([]); setQuotations([]); setSalesReturns([]);
-          setSuppliers([]); setJobOrders([]); setExpenses([]); setPartyRates({});
+          setSuppliers([]); setJobOrders([]); setExpenses([]); setDirectCashIns([]); setPartyRates({});
           setShopProfile((p) => ({ ...p, nextInvoiceNumber: 1, nextQuotationNumber: 1, nextCreditNoteNumber: 1 }));
           setActiveDesignerBill(null); setActiveJobSlip(null);
           notify('App poora clean (₹0) ho gaya hai!', 'success');
@@ -727,6 +731,32 @@ export default function App() {
               expenses={expenses}
               suppliers={suppliers}
               salesReturns={salesReturns}
+              onViewBill={setActiveDesignerBill}
+              onEditBill={(inv) => { setEditingDoc(inv); setActiveTab('pos'); }}
+              directCashIns={directCashIns}
+              onSaveExpense={(exp, isEdit) => { setExpenses((p) => isEdit ? p.map((e) => e.id === exp.id ? exp : e) : [{ ...exp, createdTime: nowTimeStr() }, ...p]); notify(isEdit ? 'Expense updated!' : 'Expense saved!', 'success'); }}
+              onDeleteExpense={handleDeleteExpense}
+              onRecordJama={(cid, amt, mode, date, note) => {
+                setCustomers((p) => p.map((c) => c.id === cid ? {
+                  ...c,
+                  ledger: [{ id: `PMT-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `${mode} Payment Received (Jama)${note ? ` — ${note}` : ''}`, udhaar: 0, jama: amt, cashReceived: amt, mode, status: 'Received' }, ...(c.ledger || [])],
+                } : c));
+                settlePartyPendingInvoices(cid, date, false, amt);
+                notify(`Jama ₹${amt} (${mode}) save ho gaya!`, 'success');
+              }}
+              onAddDirectCashIn={(entry) => {
+                setDirectCashIns((p) => [{ ...entry, createdTime: nowTimeStr() }, ...p]);
+                notify(`Direct Jama ₹${entry.amount} (${entry.mode}) save ho gaya!`, 'success');
+              }}
+              onDeleteDirectCashIn={(id) => {
+                runProtected('Delete Direct Jama', () => {
+                  askConfirm({
+                    title: 'Delete Direct Jama?', message: 'Is Direct Jama entry ko delete karna hai?', confirmText: 'Delete', danger: true,
+                    onConfirm: () => { setDirectCashIns((p) => p.filter((x) => x.id !== id)); notify('Direct Jama delete ho gaya.', 'info'); },
+                  });
+                });
+              }}
+              onGoToTab={setActiveTab}
             />
           )}
           {activeTab === 'jobs' && (
@@ -760,7 +790,7 @@ export default function App() {
               onRecordJama={(cid, amt, mode, date, note) => {
                 setCustomers((p) => p.map((c) => c.id === cid ? {
                   ...c,
-                  ledger: [{ id: `PMT-${Date.now().toString().slice(-4)}`, date, particular: `${mode} Payment Received (Jama)${note ? ` — ${note}` : ''}`, udhaar: 0, jama: amt, cashReceived: amt, mode, status: 'Received' }, ...(c.ledger || [])],
+                  ledger: [{ id: `PMT-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `${mode} Payment Received (Jama)${note ? ` — ${note}` : ''}`, udhaar: 0, jama: amt, cashReceived: amt, mode, status: 'Received' }, ...(c.ledger || [])],
                 } : c));
                 settlePartyPendingInvoices(cid, date, false, amt);
                 notify(`Jama ₹${amt} (${mode}) save ho gaya!`, 'success');
@@ -768,7 +798,7 @@ export default function App() {
               onClearHisaab={(cid, rec, disc, mode, date) => {
                 setCustomers((p) => p.map((c) => c.id === cid ? {
                   ...c,
-                  ledger: [{ id: `CLR-${Date.now().toString().slice(-4)}`, date, particular: `Hisaab Clear (${mode} ₹${rec} + Chhoot ₹${disc})`, udhaar: 0, jama: rec + disc, cashReceived: rec, mode, status: 'Cleared' }, ...(c.ledger || [])],
+                  ledger: [{ id: `CLR-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `Hisaab Clear (${mode} ₹${rec} + Chhoot ₹${disc})`, udhaar: 0, jama: rec + disc, cashReceived: rec, mode, status: 'Cleared' }, ...(c.ledger || [])],
                 } : c));
                 settlePartyPendingInvoices(cid, date, true, rec + disc);
                 notify('Party ka Hisaab ₹0 clear ho gaya!', 'success');
@@ -784,7 +814,7 @@ export default function App() {
               expenses={expenses}
               suppliers={suppliers}
               items={items}
-              onSaveExpense={(exp, isEdit) => { setExpenses((p) => isEdit ? p.map((e) => e.id === exp.id ? exp : e) : [exp, ...p]); notify(isEdit ? 'Expense updated!' : 'Expense saved!', 'success'); }}
+              onSaveExpense={(exp, isEdit) => { const item = isEdit ? exp : { ...exp, createdTime: exp.createdTime || nowTimeStr() }; setExpenses((p) => isEdit ? p.map((e) => e.id === item.id ? item : e) : [item, ...p]); notify(isEdit ? 'Expense updated!' : 'Expense saved!', 'success'); }}
               onDeleteExpense={handleDeleteExpense}
               onRecordSupplierPurchase={handleRecordSupplierPurchase}
               onSaveSupplier={(sup, isEdit) => { setSuppliers((p) => isEdit ? p.map((s) => s.id === sup.id ? sup : s) : [sup, ...p]); notify(isEdit ? 'Supplier updated!' : 'New supplier added!', 'success'); }}
@@ -817,6 +847,7 @@ export default function App() {
                 if (d.suppliers) setSuppliers(d.suppliers);
                 if (d.jobOrders) setJobOrders(d.jobOrders);
                 if (d.expenses) setExpenses(d.expenses);
+                if (d.directCashIns) setDirectCashIns(d.directCashIns);
                 if (d.partyRates) setPartyRates(d.partyRates);
               }}
               appInfo={appInfo}

@@ -38,10 +38,12 @@ export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStock
               <MapPin className="w-3 h-3 text-amber-700 shrink-0 mt-0.5" />
               <span className="line-clamp-2">{shopProfile.address}</span>
             </p>
-            <p className="flex items-center gap-1.5 text-stone-800 font-semibold">
-              <Phone className="w-3 h-3 text-sky-700 shrink-0" />
-              <span className="truncate">{shopProfile.phone}</span>
-            </p>
+            {shopProfile.phone && (
+              <p className="flex items-center gap-1.5 text-stone-800 font-semibold">
+                <Phone className="w-3 h-3 text-sky-700 shrink-0" />
+                <span className="truncate">{shopProfile.phone}</span>
+              </p>
+            )}
             {shopProfile.whatsapp && shopProfile.whatsapp !== shopProfile.phone && (
               <p className="flex items-center gap-1.5 text-emerald-700 font-semibold">
                 <MessageCircle className="w-3 h-3 shrink-0" />
