@@ -71,7 +71,7 @@ export default function App() {
   // Cloud Sync state (PC #1 + PC #2 + Android APK)
   const [cloudConfig, setCloudConfig] = useState(() => loadSavedCloudConfig());
   const [cloudUser, setCloudUser] = useState(null);
-  const [cloudStatus, setCloudStatus] = useState('off'); // 'off' | 'syncing' | 'synced' | 'error'
+  const [cloudStatus, setCloudStatus] = useState('off');
   const [cloudMessage, setCloudMessage] = useState('');
   const cloudReadyRef = useRef(false);
   const cloudUnsubsRef = useRef(null);
@@ -204,7 +204,6 @@ export default function App() {
     else localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   }, [shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates, cloudConfig, loaded]);
 
-  // Helper to apply pulled cloud collection safely without triggering echo write-back
   const collectionSetters = {
     items: setItems,
     customers: setCustomers,
@@ -229,7 +228,7 @@ export default function App() {
       const nextItems = new Map();
       (list || []).forEach((it) => {
         if (!it?.id) return;
-        const k = String(it.id).replaceAll('/', '__').replaceAll('\', '__').replaceAll('#', '_');
+        const k = String(it.id).split('/').join('__').split('\\').join('__').split('#').join('_');
         nextItems.set(k, it);
       });
 
@@ -300,7 +299,6 @@ export default function App() {
     setTimeout(() => { applyingRemoteRef.current = false; }, 120);
   };
 
-  // Initialize Firebase when cloudConfig exists
   useEffect(() => {
     if (!loaded || !cloudConfig) {
       setCloudUser(null);
@@ -336,7 +334,6 @@ export default function App() {
     };
   }, [loaded, cloudConfig]);
 
-  // Subscribe to real-time Firestore updates once logged in
   useEffect(() => {
     if (!loaded || !cloudUser) return;
     setCloudStatus('syncing');
@@ -345,7 +342,6 @@ export default function App() {
 
     const unsub = subscribeToShop(cloudUser.uid, {
       onCollection: (colName, list) => {
-        // Avoid overwriting PC #1 local data when cloud is still completely empty on first link
         if (!cloudReadyRef.current && list.length === 0) {
           lastCloudMapsRef.current[colName] = new Map();
           return;
@@ -395,7 +391,6 @@ export default function App() {
     };
   }, [loaded, cloudUser]);
 
-  // Diff & push record-by-record local changes to Firestore (prevents multi-device overwrites!)
   useEffect(() => {
     if (!loaded || !cloudUser || !cloudReadyRef.current || applyingRemoteRef.current) return;
     const allLocal = { items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns };
@@ -403,21 +398,19 @@ export default function App() {
 
     SYNC_COLLECTIONS.forEach((colName) => {
       const prevMap = lastCloudMapsRef.current[colName];
-      if (!prevMap) return; // Never push before initial cloud snapshot arrived
+      if (!prevMap) return;
       const currArr = allLocal[colName] || [];
       const currMap = makeRecordMap(currArr);
 
-      // Added or updated docs
       currArr.forEach((item) => {
         if (!item?.id) return;
-        const key = String(item.id).replaceAll('/', '__').replaceAll('\\', '__').replaceAll('#', '_');
+        const key = String(item.id).split('/').join('__').split('\\').join('__').split('#').join('_');
         const nextJson = currMap.get(key);
         if (prevMap.get(key) !== nextJson) {
           tasks.push(pushDoc(cloudUser.uid, colName, item));
         }
       });
 
-      // Deleted docs
       prevMap.forEach((_val, oldKey) => {
         if (!currMap.has(oldKey)) {
           tasks.push(removeDoc(cloudUser.uid, colName, oldKey));
@@ -441,7 +434,6 @@ export default function App() {
     }
   }, [loaded, cloudUser, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns]);
 
-  // Push shopProfile & branding changes (separate docs so images stay lightweight)
   useEffect(() => {
     if (!loaded || !cloudUser || !cloudReadyRef.current || applyingRemoteRef.current) return;
     const { profile, branding } = splitProfileForCloud(shopProfile);
@@ -461,7 +453,6 @@ export default function App() {
     }
   }, [loaded, cloudUser, shopProfile]);
 
-  // Push partyRates changes
   useEffect(() => {
     if (!loaded || !cloudUser || !cloudReadyRef.current || applyingRemoteRef.current) return;
     const rJson = JSON.stringify(partyRates || {});
@@ -515,7 +506,6 @@ export default function App() {
         const res = await uploadFullStateToCloud(cloudUser.uid, {
           shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates,
         });
-        // Prime local cache maps so next local edit only sends diffs
         SYNC_COLLECTIONS.forEach((colName) => {
           const mapObj = { items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns };
           lastCloudMapsRef.current[colName] = makeRecordMap(mapObj[colName] || []);
@@ -558,7 +548,6 @@ export default function App() {
     },
   };
 
-  // Hindi Voice Reminder & Windows Notification Scheduler (checks every 45s)
   useEffect(() => {
     if (!loaded || shopProfile.voiceEnabled === false) return;
     const checkReminders = () => {
@@ -567,7 +556,6 @@ export default function App() {
       const todayStr = now.toISOString().slice(0, 10);
       const voiceOpts = { enabled: shopProfile.voiceEnabled !== false, volume: shopProfile.voiceVolume ?? 1 };
 
-      // 1. Morning Udhaar & Job Delivery Reminder
       if (hhmm === (shopProfile.morningReminderTime || '11:00')) {
         const key = `morning-${todayStr}-${hhmm}`;
         if (lastAlertKeyRef.current !== key) {
@@ -589,7 +577,6 @@ export default function App() {
         }
       }
 
-      // 2. Evening Dukaan Closing (Aaj Ka Hisaab) Reminder
       if (hhmm === (shopProfile.eveningClosingTime || '20:00')) {
         const key = `evening-${todayStr}-${hhmm}`;
         if (lastAlertKeyRef.current !== key) {
@@ -683,7 +670,6 @@ export default function App() {
     } else {
       setInvoices((prev) => [bill, ...prev]);
 
-      // Track newly low-stock items for Hindi voice warning
       const droppedLowNames = [];
       setItems((prev) => prev.map((item) => {
         const soldQty = (bill.items || [])
@@ -727,7 +713,6 @@ export default function App() {
     setActiveDesignerBill(bill);
   };
 
-  // Mark Paid / Pending with exact paidDate tracking for Payment Speed Meter!
   const handleToggleInvoiceStatus = (id) => {
     const today = new Date().toISOString().slice(0, 10);
     setInvoices((prev) => prev.map((inv) => {
@@ -836,12 +821,10 @@ export default function App() {
     setActiveDesignerBill((prev) => prev && prev.id === docId ? { ...prev, ...contact } : prev);
   };
 
-  // When Khata Jama or Hisaab Clear settles a party's balance, auto-stamp paidDate on their pending bills!
   const settlePartyPendingInvoices = (customerId, paymentDate, clearAll = false, paidAmountNow = 0) => {
     if (!customerId) return;
     setInvoices((prev) => {
       let remaining = Number(paidAmountNow || 0);
-      // Oldest pending bills first
       const copy = [...prev];
       for (let i = copy.length - 1; i >= 0; i--) {
         const inv = copy[i];
@@ -897,7 +880,6 @@ export default function App() {
     notify(`Supplier payment ₹${amt} save ho gaya!`, 'success'); sayAction(`सप्लायर को ${Math.round(Number(amt || 0))} रुपये भुगतान सेव हुआ`);
   };
 
-  // Protected Destructive Actions
   const handleDeleteInvoice = (id) => {
     runProtected('Delete Bill', () => {
       askConfirm({
