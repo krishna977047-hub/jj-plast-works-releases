@@ -775,7 +775,7 @@ export function SettingsBackup({
         <div className="bg-white shadow-sm border border-amber-300 rounded-2xl p-5 space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-amber-700">App Version &amp; Auto-Update</h2>
-            <span className="text-xs font-mono font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.7.4'}</span>
+            <span className="text-xs font-mono font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.7.5'}</span>
           </div>
           <div className="flex flex-wrap gap-2 items-center">
             <button onClick={handleCheckUpdates} className="px-4 py-2 rounded-xl bg-[#FFFDF5] border border-amber-300 hover:bg-amber-400 hover:text-black text-amber-700 font-bold text-xs flex items-center gap-1.5 transition">

@@ -1,7 +1,7 @@
 {
   "name": "jj-plast-works-erp",
-  "version": "3.7.4",
-  "description": "JJ Plast Works - Ivory-Yellow ERP v3.7.4 (Direct +Add Jama & +Add Expense in Aaj Ka Hisaab, Clickable Detail Popup, Classic JJ Bill Book)",
+  "version": "3.7.5",
+  "description": "JJ Plast Works - Ivory-Yellow ERP v3.7.5 (Auto FHD 1920x1080 Display Scaling for 1366x768 Monitors, Direct DayBook Add Jama/Expense, Classic JJ Bill Book)",
   "author": "JJ Plast Works <kishorkriplani@gmail.com>",
   "main": "electron/main.js",
   "scripts": {

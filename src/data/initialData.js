@@ -17,6 +17,7 @@ export const DEFAULT_SHOP_PROFILE = {
   stampImage: '',
   billLogoImage: '',
   defaultBillTemplate: 'classic',
+  displayZoom: 'auto',
   defaultGstRate: 18,
   defaultBillNote: '1. Goods once sold will be adjusted via Credit Note only. 2. Subject to Jabalpur Jurisdiction.',
   invoicePrefix: 'JJ',

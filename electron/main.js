@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Notification, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -132,12 +132,25 @@ function setupAutoUpdater() {
   }, 4000);
 }
 
+function getAutoFhdZoom() {
+  try {
+    const { width } = screen.getPrimaryDisplay().workAreaSize;
+    // Scale 1366x768 monitor to feel like spacious 1920x1080 (FHD)
+    if (width <= 1380) return 0.75;
+    if (width <= 1550) return 0.85;
+    return 1.0;
+  } catch {
+    return 1.0;
+  }
+}
+
 function createWindow() {
+  const { width: waW, height: waH } = screen.getPrimaryDisplay().workAreaSize;
   mainWindow = new BrowserWindow({
-    width: 1400,
-    height: 860,
-    minWidth: 1080,
-    minHeight: 680,
+    width: Math.min(1400, waW),
+    height: Math.min(860, waH),
+    minWidth: 960,
+    minHeight: 600,
     backgroundColor: '#FFFDF5',
     title: 'JJ Plast Works — ID Card & PVC ERP',
     icon: path.join(__dirname, '../build/icon.ico'),
@@ -147,6 +160,14 @@ function createWindow() {
       contextIsolation: true,
       nodeIntegration: false,
     },
+  });
+
+  mainWindow.maximize();
+
+  mainWindow.webContents.on('did-finish-load', () => {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.setZoomFactor(getAutoFhdZoom());
+    }
   });
 
   // Open WhatsApp (wa.me), mailto:, and external links in default browser / OS app
@@ -170,6 +191,19 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 }
+
+ipcMain.handle('display:setZoom', async (_e, factor) => {
+  try {
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      const f = factor === 'auto' ? getAutoFhdZoom() : Math.min(1.25, Math.max(0.65, Number(factor || 1)));
+      mainWindow.webContents.setZoomFactor(f);
+      return { ok: true, factor: f };
+    }
+    return { ok: false };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
 
 ipcMain.handle('app:info', async () => ({
   version: app.getVersion(),
