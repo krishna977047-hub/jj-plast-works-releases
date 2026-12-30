@@ -345,7 +345,7 @@ export function SuppliersExpenses({
               <div className="relative"><Phone className="w-3.5 h-3.5 text-sky-700 absolute left-3 top-2.5" /><input placeholder="Mobile Number" value={supForm.phone} onChange={(e) => setSupForm({ ...supForm, phone: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2 py-2 text-xs text-stone-900" /></div>
               <div className="relative"><MessageCircle className="w-3.5 h-3.5 text-emerald-700 absolute left-3 top-2.5" /><input placeholder="WhatsApp Number" value={supForm.whatsapp} onChange={(e) => setSupForm({ ...supForm, whatsapp: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2 py-2 text-xs text-stone-900" /></div>
             </div>
-            <div className="relative"><Mail className="w-3.5 h-3.5 text-amber-400 absolute left-3 top-2.5" /><input type="email" placeholder="Email Address" value={supForm.email} onChange={(e) => setSupForm({ ...supForm, email: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900" /></div>
+            <div className="relative"><Mail className="w-3.5 h-3.5 text-amber-600 absolute left-3 top-2.5" /><input type="email" placeholder="Email Address" value={supForm.email} onChange={(e) => setSupForm({ ...supForm, email: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900" /></div>
             <div className="grid grid-cols-2 gap-2">
               <input placeholder="Supplier GSTIN" value={supForm.gstin} onChange={(e) => setSupForm({ ...supForm, gstin: e.target.value })} className="bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900 font-mono uppercase" />
               <input placeholder="City" value={supForm.city} onChange={(e) => setSupForm({ ...supForm, city: e.target.value })} className="bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
@@ -439,13 +439,13 @@ export function GSTReports({ invoices, expenses, salesReturns = [], onNotify, ad
 
       {salesReturns.length > 0 && (
         <div className="bg-white shadow-sm border border-amber-200 rounded-2xl p-5 overflow-x-auto">
-          <h3 className="text-sm font-bold text-amber-400 mb-3">Sales Returns / Credit Notes ({salesReturns.length}) — Total: {formatINR(totalReturns)}</h3>
+          <h3 className="text-sm font-bold text-amber-800 mb-3">Sales Returns / Credit Notes ({salesReturns.length}) — Total: {formatINR(totalReturns)}</h3>
           <table className="w-full text-left text-xs">
             <thead><tr className="text-stone-500 border-b border-amber-200"><th className="pb-2">CREDIT NOTE</th><th className="pb-2">DATE</th><th className="pb-2">ORIG BILL</th><th className="pb-2">PARTY</th><th className="pb-2">MODE</th><th className="pb-2 text-right">CREDIT AMT</th></tr></thead>
             <tbody className="divide-y divide-amber-100">
               {salesReturns.map((sr) => (
                 <tr key={sr.id}>
-                  <td className="py-2.5 font-mono text-amber-400 font-bold">{sr.id}</td>
+                  <td className="py-2.5 font-mono text-amber-800 font-bold">{sr.id}</td>
                   <td className="py-2.5 text-stone-500">{sr.date}</td>
                   <td className="py-2.5 font-mono text-stone-700">{sr.invoiceId}</td>
                   <td className="py-2.5 text-stone-900 font-semibold">{sr.customerName}</td>
@@ -552,7 +552,7 @@ export function SettingsBackup({
       const res = await window.jjPlastAPI.openAutoBackupFolder();
       if (!res?.ok) onNotify?.(res?.error || 'Auto-backup folder nahi khul paya.', 'error');
     } else {
-      onNotify?.('Auto-Backup folder Windows desktop .exe app me Documents\JJ-Plast-AutoBackups me milta hai.', 'info');
+      onNotify?.('Auto-Backup folder Windows desktop .exe app me Documents\\JJ-Plast-AutoBackups me milta hai.', 'info');
     }
   };
 
@@ -590,7 +590,7 @@ export function SettingsBackup({
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="relative"><MessageCircle className="w-3.5 h-3.5 text-emerald-700 absolute left-3 top-2.5" /><input value={profile.whatsapp || ''} onChange={(e) => setProfile({ ...profile, whatsapp: e.target.value })} placeholder="WhatsApp" className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900" /></div>
-          <div className="relative"><Mail className="w-3.5 h-3.5 text-amber-400 absolute left-3 top-2.5" /><input value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} placeholder="Email" className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900" /></div>
+          <div className="relative"><Mail className="w-3.5 h-3.5 text-amber-600 absolute left-3 top-2.5" /><input value={profile.email} onChange={(e) => setProfile({ ...profile, email: e.target.value })} placeholder="Email" className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900" /></div>
         </div>
         <div className="grid grid-cols-2 gap-2">
           <div className="relative"><FileText className="w-3.5 h-3.5 text-stone-500 absolute left-3 top-2.5" /><input value={profile.gstin || ''} onChange={(e) => setProfile({ ...profile, gstin: e.target.value })} placeholder="Shop GSTIN" className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900 font-mono" /></div>
@@ -775,7 +775,7 @@ export function SettingsBackup({
         <div className="bg-white shadow-sm border border-amber-300 rounded-2xl p-5 space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-amber-700">App Version &amp; Auto-Update</h2>
-            <span className="text-xs font-mono font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.7.5'}</span>
+            <span className="text-xs font-mono font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.7.6'}</span>
           </div>
           <div className="flex flex-wrap gap-2 items-center">
             <button onClick={handleCheckUpdates} className="px-4 py-2 rounded-xl bg-[#FFFDF5] border border-amber-300 hover:bg-amber-400 hover:text-black text-amber-700 font-bold text-xs flex items-center gap-1.5 transition">

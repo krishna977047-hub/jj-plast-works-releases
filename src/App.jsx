@@ -56,7 +56,7 @@ export default function App() {
   const [confirmConfig, setConfirmConfig] = useState(null);
   const lastAlertKeyRef = useRef('');
 
-  const [appInfo, setAppInfo] = useState({ version: '3.7.5', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.7.6', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -497,6 +497,7 @@ export default function App() {
     setExpenses((prev) => [{
       id: `PUR-${Date.now().toString().slice(-4)}`,
       date,
+      createdTime: nowTimeStr(),
       title: sup ? `Stock-In (${supLabel}): ${itemLabel} x${qty}` : `Stock-In: ${itemLabel} x${qty} (${supLabel})`,
       category: 'Supplier Purchase',
       amount: total,
@@ -576,6 +577,26 @@ export default function App() {
       });
     });
   };
+  const handleEditSupplierLedgerRow = (sid, idx, upd) => {
+    setSuppliers((p) => p.map((s) => s.id === sid ? { ...s, ledger: (s.ledger || []).map((r, i) => i === idx ? upd : r) } : s));
+    notify('Supplier entry update ho gayi!', 'success');
+  };
+  const handleDeleteSupplierLedgerRow = (sid, idx) => {
+    runProtected('Delete Supplier Entry', () => {
+      askConfirm({
+        title: 'Delete Supplier Entry?', message: 'Is Supplier payment/purchase entry ko delete karna hai?', confirmText: 'Delete', danger: true,
+        onConfirm: () => { setSuppliers((p) => p.map((s) => s.id === sid ? { ...s, ledger: (s.ledger || []).filter((_, i) => i !== idx) } : s)); notify('Supplier entry delete ho gayi.', 'info'); },
+      });
+    });
+  };
+  const handleDeleteSalesReturn = (id) => {
+    runProtected('Delete Sales Return', () => {
+      askConfirm({
+        title: 'Delete Sales Return Refund?', message: `Credit Note ${id} delete karna hai?`, confirmText: 'Delete', danger: true,
+        onConfirm: () => { setSalesReturns((p) => p.filter((sr) => sr.id !== id)); notify(`Sales Return ${id} delete ho gaya.`, 'info'); },
+      });
+    });
+  };
   const handleResetAllData = () => {
     runProtected('Reset All Data', () => {
       askConfirm({
@@ -648,6 +669,7 @@ export default function App() {
               className="px-2 py-2 rounded-xl bg-white border border-amber-200 text-[11px] font-extrabold text-stone-700 outline-none cursor-pointer"
             >
               <option value="auto">FHD Auto (75%)</option>
+              <option value="0.71">FHD 1920 (71%)</option>
               <option value="0.72">FHD Wide (72%)</option>
               <option value="0.80">Compact (80%)</option>
               <option value="0.90">Medium (90%)</option>
@@ -755,22 +777,36 @@ export default function App() {
               expenses={expenses}
               suppliers={suppliers}
               salesReturns={salesReturns}
+              directCashIns={directCashIns}
               onViewBill={setActiveDesignerBill}
               onEditBill={(inv) => { setEditingDoc(inv); setActiveTab('pos'); }}
-              directCashIns={directCashIns}
-              onSaveExpense={(exp, isEdit) => { setExpenses((p) => isEdit ? p.map((e) => e.id === exp.id ? exp : e) : [{ ...exp, createdTime: nowTimeStr() }, ...p]); notify(isEdit ? 'Expense updated!' : 'Expense saved!', 'success'); }}
+              onDeleteInvoice={handleDeleteInvoice}
+              onSaveExpense={(exp, isEdit) => {
+                const rec = isEdit ? exp : { ...exp, createdTime: exp.createdTime || nowTimeStr() };
+                setExpenses((p) => isEdit ? p.map((e) => e.id === rec.id ? rec : e) : [rec, ...p]);
+                notify(isEdit ? 'Expense update ho gaya!' : 'Expense save ho gaya!', 'success');
+              }}
               onDeleteExpense={handleDeleteExpense}
-              onRecordJama={(cid, amt, mode, date, note) => {
+              onRecordJama={(cid, amt, mode, date, note, customTime) => {
                 setCustomers((p) => p.map((c) => c.id === cid ? {
                   ...c,
-                  ledger: [{ id: `PMT-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `${mode} Payment Received (Jama)${note ? ` — ${note}` : ''}`, udhaar: 0, jama: amt, cashReceived: amt, mode, status: 'Received' }, ...(c.ledger || [])],
+                  ledger: [{ id: `PMT-${Date.now().toString().slice(-4)}`, date, createdTime: customTime || nowTimeStr(), particular: `${mode} Payment Received (Jama)${note ? ` — ${note}` : ''}`, udhaar: 0, jama: amt, cashReceived: amt, mode, status: 'Received' }, ...(c.ledger || [])],
                 } : c));
                 settlePartyPendingInvoices(cid, date, false, amt);
                 notify(`Jama ₹${amt} (${mode}) save ho gaya!`, 'success');
               }}
+              onEditLedgerRow={(cid, idx, upd) => {
+                setCustomers((p) => p.map((c) => c.id === cid ? { ...c, ledger: (c.ledger || []).map((r, i) => i === idx ? upd : r) } : c));
+                notify('Khata Jama entry update ho gayi!', 'success');
+              }}
+              onDeleteLedgerRow={handleDeleteLedgerRow}
               onAddDirectCashIn={(entry) => {
-                setDirectCashIns((p) => [{ ...entry, createdTime: nowTimeStr() }, ...p]);
+                setDirectCashIns((p) => [{ ...entry, createdTime: entry.createdTime || nowTimeStr() }, ...p]);
                 notify(`Direct Jama ₹${entry.amount} (${entry.mode}) save ho gaya!`, 'success');
+              }}
+              onEditDirectCashIn={(upd) => {
+                setDirectCashIns((p) => p.map((x) => x.id === upd.id ? upd : x));
+                notify('Direct Jama update ho gaya!', 'success');
               }}
               onDeleteDirectCashIn={(id) => {
                 runProtected('Delete Direct Jama', () => {
@@ -780,6 +816,9 @@ export default function App() {
                   });
                 });
               }}
+              onEditSupplierLedgerRow={handleEditSupplierLedgerRow}
+              onDeleteSupplierLedgerRow={handleDeleteSupplierLedgerRow}
+              onDeleteSalesReturn={handleDeleteSalesReturn}
               onGoToTab={setActiveTab}
             />
           )}
@@ -859,7 +898,7 @@ export default function App() {
             <SettingsBackup
               shopProfile={shopProfile}
               onUpdateProfile={setShopProfile}
-              fullState={{ shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, partyRates, cleanResetV35Done: true }}
+              fullState={{ shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates, cleanResetV35Done: true }}
               onResetAllData={handleResetAllData}
               onRestoreState={(d) => {
                 if (d.shopProfile) setShopProfile({ ...DEFAULT_SHOP_PROFILE, ...d.shopProfile });

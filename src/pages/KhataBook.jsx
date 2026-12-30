@@ -46,11 +46,13 @@ export default function KhataBook({
 
   const filteredLedger = useMemo(() => {
     if (!selected) return [];
-    return (selected.ledger || []).filter((r) => {
-      if (stmtFrom && (r.date || '') < stmtFrom) return false;
-      if (stmtTo && (r.date || '') > stmtTo) return false;
-      return true;
-    });
+    return (selected.ledger || [])
+      .map((row, origIdx) => ({ row, origIdx }))
+      .filter(({ row: r }) => {
+        if (stmtFrom && (r.date || '') < stmtFrom) return false;
+        if (stmtTo && (r.date || '') > stmtTo) return false;
+        return true;
+      });
   }, [selected, stmtFrom, stmtTo]);
 
   const openAddParty = () => { setEditingPartyId(null); setPartyForm(EMPTY_PARTY); setShowPartyModal(true); };
@@ -321,15 +323,15 @@ export default function KhataBook({
                 {filteredLedger.length === 0 ? (
                   <tr><td colSpan={5} className="py-8 text-center text-stone-500">Is date range me koi ledger entry nahi hai.</td></tr>
                 ) : (
-                  filteredLedger.map((row, idx) => (
-                    <tr key={idx} className="hover:bg-amber-50/50">
+                  filteredLedger.map(({ row, origIdx }) => (
+                    <tr key={origIdx} className="hover:bg-amber-50/50">
                       <td className="py-3 px-2 text-stone-500">{row.date}</td>
                       <td className="py-3 px-2 text-stone-900 font-medium">{row.particular}</td>
                       <td className="py-3 px-2 text-right text-red-600 font-bold">{row.udhaar > 0 ? formatINR(row.udhaar) : '—'}</td>
                       <td className="py-3 px-2 text-right text-emerald-700 font-bold">{row.jama > 0 ? formatINR(row.jama) : '—'}</td>
                       <td className="no-print py-3 px-2 text-right space-x-1.5 whitespace-nowrap">
-                        <button onClick={() => setEditLedgerState({ idx, row: { ...row } })} className="p-1 rounded bg-amber-100 text-amber-800 hover:bg-amber-400 inline-flex"><Pencil className="w-3 h-3" /></button>
-                        <button onClick={() => onDeleteLedgerRow(selected.id, idx)} className="p-1 rounded bg-red-50 text-red-600 hover:bg-red-100 inline-flex"><Trash2 className="w-3 h-3" /></button>
+                        <button onClick={() => setEditLedgerState({ idx: origIdx, row: { ...row } })} className="p-1 rounded bg-amber-100 text-amber-800 hover:bg-amber-400 inline-flex"><Pencil className="w-3 h-3" /></button>
+                        <button onClick={() => onDeleteLedgerRow(selected.id, origIdx)} className="p-1 rounded bg-red-50 text-red-600 hover:bg-red-100 inline-flex"><Trash2 className="w-3 h-3" /></button>
                       </td>
                     </tr>
                   ))

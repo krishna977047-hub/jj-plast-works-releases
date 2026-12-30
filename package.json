@@ -1,7 +1,7 @@
 {
   "name": "jj-plast-works-erp",
-  "version": "3.7.5",
-  "description": "JJ Plast Works - Ivory-Yellow ERP v3.7.5 (Auto FHD 1920x1080 Display Scaling for 1366x768 Monitors, Direct DayBook Add Jama/Expense, Classic JJ Bill Book)",
+  "version": "3.7.6",
+  "description": "JJ Plast Works - Ivory-Yellow ERP v3.7.6 (All-in-One: Separate Cash & UPI DayBook + Split View, Full Manual Add/Edit/Delete with Time, FHD 1920x1080 Scale, Classic JJ Bill Book, Hindi Voice Reminders)",
   "author": "JJ Plast Works <kishorkriplani@gmail.com>",
   "main": "electron/main.js",
   "scripts": {

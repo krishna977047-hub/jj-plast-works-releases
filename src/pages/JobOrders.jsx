@@ -124,7 +124,7 @@ export default function JobOrders({ jobOrders, onSaveJob, onDeleteJob, onAdvance
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="relative">
-                <Mail className="w-3.5 h-3.5 text-amber-400 absolute left-3 top-2.5" />
+                <Mail className="w-3.5 h-3.5 text-amber-600 absolute left-3 top-2.5" />
                 <input type="email" placeholder="Email (Optional)" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-8 pr-2.5 py-2 text-xs text-stone-900" />
               </div>
               <select value={form.serviceType} onChange={(e) => setForm({ ...form, serviceType: e.target.value })} className="bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900">

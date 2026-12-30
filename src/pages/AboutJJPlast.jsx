@@ -78,7 +78,7 @@ export default function AboutJJPlast({ shopProfile, onUpdateProfile, appInfo, st
             <p className="font-semibold text-stone-800 flex items-center justify-end gap-1">
               <ShieldCheck className="w-3.5 h-3.5 text-amber-700" /> Proprietor / Admin: {shopProfile.adminName}
             </p>
-            <p className="font-mono text-[10px] text-stone-500 mt-0.5">ERP v{appInfo?.version || '3.7.5'}</p>
+            <p className="font-mono text-[10px] text-stone-500 mt-0.5">ERP v{appInfo?.version || '3.7.6'}</p>
           </div>
         </div>
       </div>
@@ -133,7 +133,7 @@ export default function AboutJJPlast({ shopProfile, onUpdateProfile, appInfo, st
 
         <div className="bg-white shadow-sm border border-amber-500/30 rounded-2xl p-4 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="flex items-center gap-2 text-amber-400 text-xs font-bold"><Mail className="w-4 h-4" /> Email Address</span>
+            <span className="flex items-center gap-2 text-amber-700 text-xs font-bold"><Mail className="w-4 h-4" /> Email Address</span>
             <button onClick={() => openEmail(shopProfile.email, `Enquiry — ${shopProfile.name}`, '')} className="text-[10px] px-2 py-0.5 rounded bg-amber-500/20 text-amber-800 hover:bg-amber-400 hover:text-black font-bold">Send Mail</button>
           </div>
           <p className="text-sm font-extrabold text-stone-900 truncate" title={shopProfile.email}>{shopProfile.email}</p>
@@ -190,7 +190,7 @@ export default function AboutJJPlast({ shopProfile, onUpdateProfile, appInfo, st
               <Keyboard className="w-4 h-4" /> Software Info &amp; Shortcuts
             </h2>
             <div className="grid grid-cols-3 gap-2 text-center">
-              <div className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-2.5"><p className="text-lg font-black text-white">{stats.items}</p><p className="text-[10px] text-stone-500">SKUs</p></div>
+              <div className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-2.5"><p className="text-lg font-black text-stone-900">{stats.items}</p><p className="text-[10px] text-stone-500">SKUs</p></div>
               <div className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-2.5"><p className="text-lg font-black text-amber-700">{stats.parties}</p><p className="text-[10px] text-stone-500">Parties</p></div>
               <div className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-2.5"><p className="text-lg font-black text-emerald-700">{stats.bills}</p><p className="text-[10px] text-stone-500">Bills</p></div>
             </div>

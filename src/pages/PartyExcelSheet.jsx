@@ -351,7 +351,7 @@ export default function PartyExcelSheet({
               </div>
             </div>
             <div className="relative">
-              <Mail className="w-3.5 h-3.5 text-amber-400 absolute left-3 top-2.5" />
+              <Mail className="w-3.5 h-3.5 text-amber-600 absolute left-3 top-2.5" />
               <input type="email" placeholder="Email Address (Optional)" value={partyForm.email} onChange={(e) => setPartyForm({ ...partyForm, email: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl pl-9 pr-3 py-2 text-xs text-stone-900" />
             </div>
             <div className="grid grid-cols-2 gap-2">
