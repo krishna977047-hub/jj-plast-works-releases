@@ -912,7 +912,7 @@ export function SettingsBackup({
 
           <p className="text-[10px] text-stone-500 flex items-center gap-1">
             <Smartphone className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-            GitHub par tag push karte hi <strong>JJ-Plast-Works-ERP-v{appInfo?.version || '3.8.0'}.apk</strong> automatically compile hokar Releases me milega!
+            GitHub par tag push karte hi <strong>JJ-Plast-Works-ERP-v{appInfo?.version || '3.8.1'}.apk</strong> automatically compile hokar Releases me milega!
           </p>
         </div>
 
@@ -960,11 +960,21 @@ export function SettingsBackup({
               <input type="time" value={profile.eveningClosingTime || '20:00'} onChange={(e) => setProfile({ ...profile, eveningClosingTime: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-2.5 py-1.5 text-xs text-stone-900 font-bold" />
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="flex items-center gap-2 text-xs text-stone-700 font-semibold cursor-pointer">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <label className="flex items-center gap-1.5 text-xs text-stone-700 font-semibold cursor-pointer">
               <input type="checkbox" checked={profile.voiceOnBillSave !== false} onChange={(e) => setProfile({ ...profile, voiceOnBillSave: e.target.checked })} className="accent-amber-500 w-3.5 h-3.5" />
-              Bill save par voice confirm
+              Bill save voice
             </label>
+            <label className="flex items-center gap-1.5 text-xs text-stone-700 font-semibold cursor-pointer">
+              <input type="checkbox" checked={profile.voiceOnMoney !== false} onChange={(e) => setProfile({ ...profile, voiceOnMoney: e.target.checked })} className="accent-amber-500 w-3.5 h-3.5" />
+              Jama / Kharch / Delete voice
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-stone-700 font-semibold cursor-pointer">
+              <input type="checkbox" checked={profile.voiceOnRemoteSync !== false} onChange={(e) => setProfile({ ...profile, voiceOnRemoteSync: e.target.checked })} className="accent-amber-500 w-3.5 h-3.5" />
+              Dusre PC / Mobile sync voice
+            </label>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="text-[10px] text-stone-500 font-bold">Vol</span>
               <input type="range" min="0.2" max="1" step="0.1" value={profile.voiceVolume ?? 1} onChange={(e) => setProfile({ ...profile, voiceVolume: Number(e.target.value) })} className="w-20 accent-amber-500" />
@@ -1006,7 +1016,7 @@ export function SettingsBackup({
         <div className="bg-white shadow-sm border border-amber-300 rounded-2xl p-5 space-y-2.5">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-bold text-amber-700">App Version &amp; Auto-Update</h2>
-            <span className="text-xs font-mono font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.8.0'}</span>
+            <span className="text-xs font-mono font-bold bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-full">v{appInfo?.version || '3.8.1'}</span>
           </div>
           <div className="flex flex-wrap gap-2 items-center">
             <button onClick={handleCheckUpdates} className="px-4 py-2 rounded-xl bg-[#FFFDF5] border border-amber-300 hover:bg-amber-400 hover:text-black text-amber-700 font-bold text-xs flex items-center gap-1.5 transition">

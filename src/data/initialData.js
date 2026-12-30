@@ -31,6 +31,8 @@ export const DEFAULT_SHOP_PROFILE = {
   morningReminderTime: '11:00',
   eveningClosingTime: '20:00',
   voiceOnBillSave: true,
+  voiceOnMoney: true,
+  voiceOnRemoteSync: true,
   aboutBio: 'JJ Plast Works Jabalpur ka trusted wholesale & retail hub hai — jahan Blank PVC CR80 & RFID ID Cards, Custom Printed Satin Lanyards, Card Holders, Magnetic PVC Badges, School PVC Diary Covers, Dragon Fusing Raw Materials aur Raincoat Heat-Sealing Repairing sab ek hi chhat ke niche best wholesale rate par milta hai.',
   specialties: [
     'Blank PVC CR80 & RFID 125kHz Smart ID Cards',

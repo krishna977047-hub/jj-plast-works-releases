@@ -1,7 +1,7 @@
 {
   "name": "jj-plast-works-erp",
-  "version": "3.8.0",
-  "description": "JJ Plast Works - GST-Free ERP v3.8.0 (Real-Time Multi-Device Cloud Sync for PC #1, PC #2 & Android APK via Firebase + Capacitor 8)",
+  "version": "3.8.1",
+  "description": "JJ Plast Works - GST-Free ERP v3.8.1 (Universal Hindi Voice Alerts for Jama/Expense/Bills/Khata/Stock + Remote Cloud Sync Add/Delete Voice)",
   "author": "JJ Plast Works <kishorkriplani@gmail.com>",
   "main": "electron/main.js",
   "scripts": {

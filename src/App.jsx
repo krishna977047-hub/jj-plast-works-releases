@@ -61,7 +61,7 @@ export default function App() {
   const [confirmConfig, setConfirmConfig] = useState(null);
   const lastAlertKeyRef = useRef('');
 
-  const [appInfo, setAppInfo] = useState({ version: '3.8.0', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.8.1', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -86,6 +86,13 @@ export default function App() {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast({ message, type });
     toastTimer.current = setTimeout(() => setToast(null), 3500);
+  };
+
+  const sayAction = (text, { remote = false } = {}) => {
+    if (shopProfile.voiceEnabled === false) return;
+    if (remote && shopProfile.voiceOnRemoteSync === false) return;
+    if (!remote && shopProfile.voiceOnMoney === false) return;
+    speakHindi(text, { enabled: true, volume: shopProfile.voiceVolume ?? 1 });
   };
 
   const askConfirm = (config) => setConfirmConfig(config);
@@ -211,7 +218,82 @@ export default function App() {
   };
 
   const applyRemoteSnapshotState = (colName, list) => {
-    lastCloudMapsRef.current[colName] = makeRecordMap(list);
+    const prevMap = lastCloudMapsRef.current[colName];
+    const nextMap = makeRecordMap(list);
+
+    if (cloudReadyRef.current && prevMap) {
+      const prevItems = new Map();
+      prevMap.forEach((rawJson, k) => {
+        try { prevItems.set(k, JSON.parse(rawJson)); } catch {}
+      });
+      const nextItems = new Map();
+      (list || []).forEach((it) => {
+        if (!it?.id) return;
+        const k = String(it.id).replaceAll('/', '__').replaceAll('\', '__').replaceAll('#', '_');
+        nextItems.set(k, it);
+      });
+
+      const added = [];
+      const deleted = [];
+      nextItems.forEach((it, k) => {
+        if (!prevMap.has(k)) added.push(it);
+      });
+      prevMap.forEach((_raw, k) => {
+        if (!nextItems.has(k)) deleted.push(prevItems.get(k));
+      });
+
+      const announce = (msg) => sayAction(`दूसरे डिवाइस से अपडेट: ${msg}`, { remote: true });
+
+      if (colName === 'expenses') {
+        if (added.length === 1 && deleted.length === 0) {
+          const ex = added[0];
+          announce(`${ex.mode || ''} खर्च ${Math.round(Number(ex.amount || 0))} रुपये जोड़ा गया, ${ex.title || ''}`);
+        } else if (deleted.length === 1 && added.length === 0) {
+          const ex = deleted[0] || {};
+          announce(`खर्च ${Math.round(Number(ex.amount || 0))} रुपये हटाया गया`);
+        } else if (added.length || deleted.length) {
+          announce(`आज का हिसाब खर्च में ${added.length} जोड़े और ${deleted.length} हटाए गए`);
+        }
+      } else if (colName === 'directCashIns') {
+        if (added.length === 1 && deleted.length === 0) {
+          const dc = added[0];
+          announce(`${dc.mode || ''} जमा ${Math.round(Number(dc.amount || 0))} रुपये जोड़े गए`);
+        } else if (deleted.length === 1 && added.length === 0) {
+          const dc = deleted[0] || {};
+          announce(`जमा ${Math.round(Number(dc.amount || 0))} रुपये हटाए गए`);
+        } else if (added.length || deleted.length) {
+          announce(`आज का हिसाब जमा में ${added.length} जोड़े और ${deleted.length} हटाए गए`);
+        }
+      } else if (colName === 'invoices') {
+        if (added.length === 1 && deleted.length === 0) {
+          const inv = added[0];
+          announce(`नया बिल ${Math.round(Number(inv.grandTotal || 0))} रुपये का बना, ${inv.customerName || ''}`);
+        } else if (deleted.length === 1 && added.length === 0) {
+          const inv = deleted[0] || {};
+          announce(`बिल ${inv.id || ''} हटाया गया`);
+        }
+      } else if (colName === 'customers') {
+        if (added.length === 1 && deleted.length === 0) {
+          announce(`नई पार्टी ${added[0].name || ''} जोड़ी गई`);
+        } else if (deleted.length === 1 && added.length === 0) {
+          announce(`पार्टी ${deleted[0]?.name || ''} हटाई गई`);
+        }
+      } else if (colName === 'jobOrders') {
+        if (added.length === 1 && deleted.length === 0) {
+          announce(`नया जॉब ऑर्डर ${added[0].client || ''} के लिए बना`);
+        } else if (deleted.length === 1 && added.length === 0) {
+          announce(`जॉब ऑर्डर ${deleted[0]?.id || ''} हटाया गया`);
+        }
+      } else if (colName === 'items') {
+        if (added.length === 1 && deleted.length === 0) {
+          announce(`नया आइटम ${added[0].name || ''} स्टॉक में जोड़ा गया`);
+        } else if (deleted.length === 1 && added.length === 0) {
+          announce(`आइटम ${deleted[0]?.name || ''} हटाया गया`);
+        }
+      }
+    }
+
+    lastCloudMapsRef.current[colName] = nextMap;
     applyingRemoteRef.current = true;
     const setter = collectionSetters[colName];
     if (setter) setter(list);
@@ -812,7 +894,7 @@ export default function App() {
       ...s,
       ledger: [{ id: `SPAY-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `${mode} Payment${note ? ` — ${note}` : ''}`, billed: 0, paid: amt, mode }, ...(s.ledger || [])],
     } : s));
-    notify(`Supplier payment ₹${amt} save ho gaya!`, 'success');
+    notify(`Supplier payment ₹${amt} save ho gaya!`, 'success'); sayAction(`सप्लायर को ${Math.round(Number(amt || 0))} रुपये भुगतान सेव हुआ`);
   };
 
   // Protected Destructive Actions
@@ -866,7 +948,7 @@ export default function App() {
     runProtected('Delete Expense', () => {
       askConfirm({
         title: 'Delete Entry?', message: 'Is expense / purchase entry ko delete karna hai?', confirmText: 'Delete', danger: true,
-        onConfirm: () => { setExpenses((p) => p.filter((e) => e.id !== id)); notify('Entry delete ho gayi.', 'info'); },
+        onConfirm: () => { setExpenses((p) => p.filter((e) => e.id !== id)); notify('Entry delete ho gayi.', 'info'); sayAction('खर्च एंट्री हटाई गई'); },
       });
     });
   };
@@ -874,7 +956,7 @@ export default function App() {
     runProtected('Delete Ledger Entry', () => {
       askConfirm({
         title: 'Delete Ledger Entry?', message: 'Is Khata entry ko delete karna hai?', confirmText: 'Delete', danger: true,
-        onConfirm: () => { setCustomers((p) => p.map((c) => c.id === cid ? { ...c, ledger: c.ledger.filter((_, i) => i !== idx) } : c)); notify('Ledger entry delete ho gayi.', 'info'); },
+        onConfirm: () => { setCustomers((p) => p.map((c) => c.id === cid ? { ...c, ledger: c.ledger.filter((_, i) => i !== idx) } : c)); notify('Ledger entry delete ho gayi.', 'info'); sayAction('खाता एंट्री हटाई गई'); },
       });
     });
   };
@@ -1056,7 +1138,7 @@ export default function App() {
               expenses={expenses}
               setActiveTab={setActiveTab}
               onToggleInvoiceStatus={handleToggleInvoiceStatus}
-              onDeleteInvoice={handleDeleteInvoice}
+              onDeleteInvoice={(id) => { handleDeleteInvoice(id); sayAction(`बिल ${id} हटाने की पुष्टि मांगी गई`); }}
               onViewBill={setActiveDesignerBill}
               onEditBill={(inv) => { setEditingDoc(inv); setActiveTab('pos'); }}
               onDuplicateBill={handleDuplicateBill}
@@ -1118,7 +1200,7 @@ export default function App() {
               onSaveExpense={(exp, isEdit) => {
                 const rec = isEdit ? exp : { ...exp, createdTime: exp.createdTime || nowTimeStr() };
                 setExpenses((p) => isEdit ? p.map((e) => e.id === rec.id ? rec : e) : [rec, ...p]);
-                notify(isEdit ? 'Expense update ho gaya!' : 'Expense save ho gaya!', 'success');
+                notify(isEdit ? 'Expense update ho gaya!' : 'Expense save ho gaya!', 'success'); sayAction(isEdit ? `खर्च ${Math.round(Number(rec.amount || 0))} रुपये अपडेट हुआ` : `${rec.mode || ''} खर्च ${Math.round(Number(rec.amount || 0))} रुपये जुड़ा`);
               }}
               onDeleteExpense={handleDeleteExpense}
               onRecordJama={(cid, amt, mode, date, note, customTime) => {
@@ -1127,26 +1209,26 @@ export default function App() {
                   ledger: [{ id: `PMT-${Date.now().toString().slice(-4)}`, date, createdTime: customTime || nowTimeStr(), particular: `${mode} Payment Received (Jama)${note ? ` — ${note}` : ''}`, udhaar: 0, jama: amt, cashReceived: amt, mode, status: 'Received' }, ...(c.ledger || [])],
                 } : c));
                 settlePartyPendingInvoices(cid, date, false, amt);
-                notify(`Jama ₹${amt} (${mode}) save ho gaya!`, 'success');
+                notify(`Jama ₹${amt} (${mode}) save ho gaya!`, 'success'); sayAction(`${mode} जमा ${Math.round(Number(amt || 0))} रुपये प्राप्त हुए`);
               }}
               onEditLedgerRow={(cid, idx, upd) => {
                 setCustomers((p) => p.map((c) => c.id === cid ? { ...c, ledger: (c.ledger || []).map((r, i) => i === idx ? upd : r) } : c));
-                notify('Khata Jama entry update ho gayi!', 'success');
+                notify('Khata Jama entry update ho gayi!', 'success'); sayAction(`खाता जमा ${Math.round(Number(upd.jama || 0))} रुपये अपडेट हुआ`);
               }}
               onDeleteLedgerRow={handleDeleteLedgerRow}
               onAddDirectCashIn={(entry) => {
                 setDirectCashIns((p) => [{ ...entry, createdTime: entry.createdTime || nowTimeStr() }, ...p]);
-                notify(`Direct Jama ₹${entry.amount} (${entry.mode}) save ho gaya!`, 'success');
+                notify(`Direct Jama ₹${entry.amount} (${entry.mode}) save ho gaya!`, 'success'); sayAction(`डायरेक्ट ${entry.mode || ''} जमा ${Math.round(Number(entry.amount || 0))} रुपये जुड़े`);
               }}
               onEditDirectCashIn={(upd) => {
                 setDirectCashIns((p) => p.map((x) => x.id === upd.id ? upd : x));
-                notify('Direct Jama update ho gaya!', 'success');
+                notify('Direct Jama update ho gaya!', 'success'); sayAction(`डायरेक्ट जमा ${Math.round(Number(upd.amount || 0))} रुपये अपडेट हुआ`);
               }}
               onDeleteDirectCashIn={(id) => {
                 runProtected('Delete Direct Jama', () => {
                   askConfirm({
                     title: 'Delete Direct Jama?', message: 'Is Direct Jama entry ko delete karna hai?', confirmText: 'Delete', danger: true,
-                    onConfirm: () => { setDirectCashIns((p) => p.filter((x) => x.id !== id)); notify('Direct Jama delete ho gaya.', 'info'); },
+                    onConfirm: () => { setDirectCashIns((p) => p.filter((x) => x.id !== id)); notify('Direct Jama delete ho gaya.', 'info'); sayAction('डायरेक्ट जमा एंट्री हटाई गई'); },
                   });
                 });
               }}
@@ -1159,7 +1241,7 @@ export default function App() {
           {activeTab === 'jobs' && (
             <JobOrders
               jobOrders={jobOrders}
-              onSaveJob={(job, isEdit) => { setJobOrders((p) => isEdit ? p.map((j) => j.id === job.id ? job : j) : [job, ...p]); notify(isEdit ? 'Job Order updated!' : 'New Job Order saved!', 'success'); }}
+              onSaveJob={(job, isEdit) => { setJobOrders((p) => isEdit ? p.map((j) => j.id === job.id ? job : j) : [job, ...p]); notify(isEdit ? 'Job Order updated!' : 'New Job Order saved!', 'success'); sayAction(isEdit ? `जॉब ऑर्डर ${job.client || ''} अपडेट हुआ` : `नया जॉब ऑर्डर ${job.client || ''} के लिए सेव हुआ`); }}
               onDeleteJob={handleDeleteJob}
               onAdvanceStage={(id, st) => { setJobOrders((p) => p.map((j) => j.id === id ? { ...j, stage: st } : j)); notify(`Stage updated to ${st}!`, 'success'); }}
               onViewSlip={setActiveJobSlip}
@@ -1168,9 +1250,9 @@ export default function App() {
           {activeTab === 'inventory' && (
             <Inventory
               items={items}
-              onSaveItem={(item, isEdit) => { setItems((p) => isEdit ? p.map((i) => i.id === item.id ? item : i) : [item, ...p]); notify(isEdit ? 'Item updated!' : 'New item added!', 'success'); }}
+              onSaveItem={(item, isEdit) => { setItems((p) => isEdit ? p.map((i) => i.id === item.id ? item : i) : [item, ...p]); notify(isEdit ? 'Item updated!' : 'New item added!', 'success'); sayAction(isEdit ? `आइटम ${item.name || ''} अपडेट हुआ` : `नया आइटम ${item.name || ''} स्टॉक में जुड़ा`); }}
               onDeleteItem={handleDeleteItem}
-              onRestockItem={(id, qty) => { setItems((p) => p.map((i) => i.id === id ? { ...i, stock: Number(i.stock || 0) + qty } : i)); notify(`Stock +${qty} updated!`, 'success'); }}
+              onRestockItem={(id, qty) => { setItems((p) => p.map((i) => i.id === id ? { ...i, stock: Number(i.stock || 0) + qty } : i)); notify(`Stock +${qty} updated!`, 'success'); sayAction(`स्टॉक में ${qty} नग जोड़े गए`); }}
               onOpenRateList={() => setRateListOpen(true)}
               onNotify={notify}
               adminLocked={adminLocked}
@@ -1198,7 +1280,7 @@ export default function App() {
                   ledger: [{ id: `CLR-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `Hisaab Clear (${mode} ₹${rec} + Chhoot ₹${disc})`, udhaar: 0, jama: rec + disc, cashReceived: rec, mode, status: 'Cleared' }, ...(c.ledger || [])],
                 } : c));
                 settlePartyPendingInvoices(cid, date, true, rec + disc);
-                notify('Party ka Hisaab ₹0 clear ho gaya!', 'success');
+                notify('Party ka Hisaab ₹0 clear ho gaya!', 'success'); sayAction(`पार्टी का हिसाब ${Math.round(Number(rec || 0))} रुपये में क्लियर हुआ`);
               }}
               onEditLedgerRow={(cid, idx, upd) => { setCustomers((p) => p.map((c) => c.id === cid ? { ...c, ledger: c.ledger.map((r, i) => i === idx ? upd : r) } : c)); notify('Ledger entry updated!', 'success'); }}
               onDeleteLedgerRow={handleDeleteLedgerRow}
