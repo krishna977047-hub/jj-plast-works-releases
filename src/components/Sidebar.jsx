@@ -16,6 +16,7 @@ const MENU = [
   { id: 'khata', label: 'Khata Book (Udhaar)', icon: BookOpen },
   { id: 'suppliers', label: 'Purchase & Suppliers', icon: Truck },
   { id: 'reports', label: 'Sales & Profit Reports', icon: FileBarChart2 },
+  { id: 'audit', label: 'Activity & Audit Log', icon: ShieldCheck, badge: 'NEW' },
   { id: 'settings', label: 'Settings & Voice', icon: Settings },
   { id: 'about', label: 'About JJ Plast', icon: Info },
 ];

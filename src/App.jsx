@@ -5,6 +5,7 @@ import Sidebar from './components/Sidebar';
 import MobileBottomNav from './components/MobileBottomNav';
 import AndroidUpdateBanner from './components/AndroidUpdateBanner';
 import AppLockScreen from './components/AppLockScreen';
+import PublicShareViewer from './components/PublicShareViewer';
 import DesignerInvoiceModal from './components/DesignerInvoiceModal';
 import JobSlipModal from './components/JobSlipModal';
 import SalesReturnModal from './components/SalesReturnModal';
@@ -19,18 +20,22 @@ import JobOrders from './pages/JobOrders';
 import Inventory from './pages/Inventory';
 import KhataBook from './pages/KhataBook';
 import UdharDashboard from './pages/UdharDashboard';
+import AuditLog from './pages/AuditLog';
 import AboutJJPlast from './pages/AboutJJPlast';
 import { SuppliersExpenses, SalesReports, SettingsBackup } from './pages/SuppliersReportsSettings';
 import {
   DEFAULT_SHOP_PROFILE, INITIAL_ITEMS, INITIAL_CUSTOMERS, INITIAL_INVOICES,
   INITIAL_QUOTATIONS, INITIAL_SALES_RETURNS, INITIAL_SUPPLIERS, INITIAL_JOB_ORDERS, INITIAL_EXPENSES,
 } from './data/initialData';
-import { formatSerialId } from './utils/format';
+import { formatSerialId, formatINR, copyTextSafely } from './utils/format';
 import { speakHindi, triggerDesktopAlert, unlockAudioForMobile } from './utils/voice';
 import {
   SYNC_COLLECTIONS, loadSavedCloudConfig, saveCloudConfigLocal, initFirebaseClient, resetFirebaseClient,
   watchCloudAuth, cloudSignIn, cloudSignUp, cloudSignOut, subscribeToShop, makeRecordMap,
   pushDoc, removeDoc, pushMeta, splitProfileForCloud, uploadFullStateToCloud, pullFullStateFromCloud,
+  detectDeviceLabel, pushAuditLog, subscribeAuditLogs,
+  saveCloudBackupSnapshot, listCloudBackups, fetchCloudBackupSnapshot,
+  publishPublicShare, buildStableShareToken, getPortalShareUrl, DEFAULT_PORTAL_URL,
 } from './utils/cloudSync';
 
 const STORAGE_KEY = 'jj_plast_works_erp_v32';
@@ -38,7 +43,29 @@ const LEGACY_KEYS = ['jj_plast_works_erp_v31', 'jj_plast_works_erp_v30', 'jj_pla
 
 const nowTimeStr = () => new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
 
+function getShareTokenFromUrl() {
+  if (typeof window === 'undefined') return '';
+  try {
+    const params = new URLSearchParams(window.location.search || '');
+    const fromQuery = params.get('share');
+    if (fromQuery) return fromQuery.trim();
+    const hash = window.location.hash || '';
+    const m = hash.match(/share=([^&]+)/i);
+    if (m && m[1]) return decodeURIComponent(m[1]).trim();
+  } catch {}
+  return '';
+}
+
 export default function App() {
+  const publicShareToken = getShareTokenFromUrl();
+  if (publicShareToken) {
+    return <PublicShareViewer shareToken={publicShareToken} />;
+  }
+
+  return <ErpMainApp />;
+}
+
+function ErpMainApp() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [shopProfile, setShopProfile] = useState(DEFAULT_SHOP_PROFILE);
   const [items, setItems] = useState(INITIAL_ITEMS);
@@ -51,6 +78,8 @@ export default function App() {
   const [expenses, setExpenses] = useState(INITIAL_EXPENSES);
   const [directCashIns, setDirectCashIns] = useState([]);
   const [partyRates, setPartyRates] = useState({});
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [cloudBackups, setCloudBackups] = useState([]);
 
   const [editingDoc, setEditingDoc] = useState(null);
   const [activeDesignerBill, setActiveDesignerBill] = useState(null);
@@ -71,7 +100,7 @@ export default function App() {
   const [showWaCopyModal, setShowWaCopyModal] = useState(false);
   const [waModalInitialData, setWaModalInitialData] = useState(null);
   const [khataFocusId, setKhataFocusId] = useState('');
-  const [appInfo, setAppInfo] = useState({ version: '3.9.4', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [appInfo, setAppInfo] = useState({ version: '4.0.0', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
 
   const openWaCopyWithData = (data = null) => {
     setWaModalInitialData(data);
@@ -108,6 +137,24 @@ export default function App() {
     if (remote && shopProfile.voiceOnRemoteSync === false) return;
     if (!remote && shopProfile.voiceOnMoney === false) return;
     speakHindi(text, { enabled: true, volume: shopProfile.voiceVolume ?? 1 });
+  };
+
+  const recordAudit = (category, title, details = '', amount = 0) => {
+    const entry = {
+      id: `LOG-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      timestamp: Date.now(),
+      date: new Date().toISOString().slice(0, 10),
+      time: nowTimeStr(),
+      device: detectDeviceLabel(),
+      category,
+      title,
+      details,
+      amount: Number(amount || 0),
+    };
+    setAuditLogs((prev) => [entry, ...(prev || [])].slice(0, 150));
+    if (cloudUser?.uid) {
+      pushAuditLog(cloudUser.uid, entry);
+    }
   };
 
   const askConfirm = (config) => setConfirmConfig(config);
@@ -189,6 +236,7 @@ export default function App() {
           if (saved.expenses) setExpenses(saved.expenses);
           if (saved.directCashIns) setDirectCashIns(saved.directCashIns);
           if (saved.partyRates) setPartyRates(saved.partyRates);
+          if (saved.auditLogs) setAuditLogs(saved.auditLogs.slice(0, 150));
         } else {
           setItems([]); setCustomers([]); setInvoices([]); setQuotations([]);
           setSalesReturns([]); setSuppliers([]); setJobOrders([]); setExpenses([]); setDirectCashIns([]); setPartyRates({});
@@ -238,7 +286,7 @@ export default function App() {
   useEffect(() => {
     if (!loaded) return;
     const payload = {
-      shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates, cloudConfig,
+      shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates, auditLogs, cloudConfig,
       cleanResetV35Done: true,
     };
     if (window.jjPlastAPI?.saveDB) window.jjPlastAPI.saveDB(payload);
@@ -424,13 +472,49 @@ export default function App() {
         setCloudMessage(err?.message || 'Firestore permission/network error.');
       },
     });
-    cloudUnsubsRef.current = unsub;
+    const unsubAudit = subscribeAuditLogs(
+      cloudUser.uid,
+      (remoteLogs) => {
+        if (remoteLogs && remoteLogs.length > 0) setAuditLogs(remoteLogs);
+      },
+      () => {}
+    );
+    listCloudBackups(cloudUser.uid).then(setCloudBackups).catch(() => {});
+
+    cloudUnsubsRef.current = () => {
+      unsub?.();
+      unsubAudit?.();
+    };
     return () => {
       unsub?.();
+      unsubAudit?.();
       cloudUnsubsRef.current = null;
       cloudReadyRef.current = false;
     };
   }, [loaded, cloudUser]);
+
+  // Automatic 1x Daily Cloud Backup Snapshot (Free Firestore, keeps last 7 days)
+  useEffect(() => {
+    if (!loaded || !cloudUser || cloudStatus !== 'synced') return;
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const guardKey = `jj_last_cloud_backup_${cloudUser.uid}`;
+    if (localStorage.getItem(guardKey) === todayKey) return;
+    const hasData = invoices.length > 0 || customers.length > 0 || items.length > 0;
+    if (!hasData) return;
+
+    const timer = setTimeout(() => {
+      saveCloudBackupSnapshot(cloudUser.uid, {
+        shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates,
+      }, { dateKey: todayKey })
+        .then(() => {
+          localStorage.setItem(guardKey, todayKey);
+          return listCloudBackups(cloudUser.uid);
+        })
+        .then((list) => { if (list) setCloudBackups(list); })
+        .catch(() => {});
+    }, 6000);
+    return () => clearTimeout(timer);
+  }, [loaded, cloudUser, cloudStatus, invoices.length, customers.length, items.length]);
 
   useEffect(() => {
     if (!loaded || !cloudUser || !cloudReadyRef.current || applyingRemoteRef.current) return;
@@ -508,6 +592,61 @@ export default function App() {
     user: cloudUser,
     status: cloudStatus,
     message: cloudMessage,
+    cloudBackups,
+    onRefreshCloudBackups: async () => {
+      if (!cloudUser) return;
+      const list = await listCloudBackups(cloudUser.uid);
+      setCloudBackups(list);
+      notify(`${list.length} Cloud Backup snapshot(s) mil gaye.`, 'info');
+    },
+    onSaveCloudSnapshot: async () => {
+      if (!cloudUser) {
+        notify('Pehle Cloud Sync me Login karein.', 'error');
+        return;
+      }
+      try {
+        const res = await saveCloudBackupSnapshot(cloudUser.uid, {
+          shopProfile, items, customers, invoices, quotations, salesReturns, suppliers, jobOrders, expenses, directCashIns, partyRates,
+        });
+        const list = await listCloudBackups(cloudUser.uid);
+        setCloudBackups(list);
+        recordAudit('system', 'Cloud Backup Saved', `Snapshot ${res.id} (${res.sizeKb} KB) saved`, 0);
+        notify(`Cloud Backup (${res.id}) save ho gaya! (${res.sizeKb} KB)`, 'success');
+      } catch (err) {
+        notify(err?.message || 'Cloud Backup save fail hua.', 'error');
+      }
+    },
+    onRestoreCloudSnapshot: (backupId) => {
+      if (!cloudUser) return;
+      runProtected('Restore Cloud Backup', () => {
+        askConfirm({
+          title: `Restore Cloud Backup (${backupId})?`,
+          message: `Kya aap ${backupId} ke Cloud Backup se poora data restore karna chahte hain? Current data us snapshot se replace ho jayega.`,
+          confirmText: 'Yes, Restore',
+          danger: true,
+          onConfirm: async () => {
+            try {
+              const d = await fetchCloudBackupSnapshot(cloudUser.uid, backupId);
+              if (d.shopProfile) setShopProfile((prev) => ({ ...DEFAULT_SHOP_PROFILE, ...prev, ...d.shopProfile }));
+              if (d.items) setItems(d.items);
+              if (d.customers) setCustomers(d.customers);
+              if (d.invoices) setInvoices(d.invoices);
+              if (d.quotations) setQuotations(d.quotations);
+              if (d.salesReturns) setSalesReturns(d.salesReturns);
+              if (d.suppliers) setSuppliers(d.suppliers);
+              if (d.jobOrders) setJobOrders(d.jobOrders);
+              if (d.expenses) setExpenses(d.expenses);
+              if (d.directCashIns) setDirectCashIns(d.directCashIns);
+              if (d.partyRates) setPartyRates(d.partyRates);
+              recordAudit('system', 'Cloud Backup Restored', `Restored snapshot ${backupId}`, 0);
+              notify(`Cloud Backup (${backupId}) successfully restore ho gaya!`, 'success');
+            } catch (err) {
+              notify(err?.message || 'Cloud Backup restore fail hua.', 'error');
+            }
+          },
+        });
+      });
+    },
     onSaveConfig: async (cfg) => {
       await resetFirebaseClient();
       saveCloudConfigLocal(cfg);
@@ -660,6 +799,151 @@ export default function App() {
     });
   };
 
+  const getShopPublicSummary = () => ({
+    name: shopProfile.name,
+    tagline: shopProfile.tagline,
+    address: shopProfile.address,
+    phone: shopProfile.whatsapp || shopProfile.phone,
+    upiId: shopProfile.upiId || '',
+  });
+
+  const handleShareOnlineBill = async (bill) => {
+    if (!cloudUser) {
+      notify('Live Online Link banane ke liye pehle Settings me Cloud Sync Login karein.', 'error');
+      return;
+    }
+    try {
+      const token = buildStableShareToken(cloudUser.uid, bill.isQuotation ? 'qtn' : 'bill', bill.id);
+      const subtotal = Number(bill.subtotal || (bill.items || []).reduce((s, it) => s + Number(it.total || 0), 0));
+      const discount = Number(bill.discount || 0);
+      const grandTotal = Math.max(0, subtotal - discount);
+      const paidAmount = bill.paidAmount !== undefined ? Math.min(grandTotal, Number(bill.paidAmount)) : (bill.status === 'PAID' ? grandTotal : 0);
+      const balanceDue = Math.max(0, grandTotal - paidAmount);
+
+      await publishPublicShare(cloudUser.uid, token, {
+        type: 'bill',
+        title: `Bill ${bill.id}`,
+        docId: bill.id,
+        date: bill.date,
+        customerName: bill.customerName,
+        customerPhone: bill.customerPhone || '',
+        status: bill.status || 'PAID',
+        paymentMode: bill.paymentMode || 'Cash',
+        items: (bill.items || []).map((i) => ({ name: i.name, qty: i.qty, unit: i.unit || 'Pcs', rate: i.rate, total: i.total })),
+        subtotal,
+        discount,
+        grandTotal,
+        paidAmount,
+        balanceDue,
+        shop: getShopPublicSummary(),
+      });
+
+      const url = getPortalShareUrl(token, shopProfile.publicPortalUrl || DEFAULT_PORTAL_URL);
+      const msg = `*🧾 DIGITAL BILL — ${(shopProfile.name || 'JJ PLAST WORKS').toUpperCase()}*
+Namaste *${bill.customerName}* ji,
+Aapka Bill (${bill.id}) Total *${formatINR(grandTotal)}* ready hai.
+
+Online Bill dekhne aur UPI Pay karne ke liye click karein:
+${url}
+
+Dhanyawad! 🙏`;
+      await copyTextSafely(msg);
+      recordAudit('bill', 'Shared Online Bill Link', `${bill.id} • ${bill.customerName}`, grandTotal);
+      notify('Online Digital Bill Link + WhatsApp message copy ho gaya! WhatsApp me paste karein.', 'success');
+    } catch (err) {
+      notify(err?.message || 'Online Bill Link error (Settings me Updated Firestore Rules publish karein).', 'error');
+    }
+  };
+
+  const handleShareLiveKhata = async (party, totals) => {
+    if (!cloudUser) {
+      notify('Live Khata Link banane ke liye pehle Settings me Cloud Sync Login karein.', 'error');
+      return;
+    }
+    try {
+      const token = buildStableShareToken(cloudUser.uid, 'khata', party.id);
+      await publishPublicShare(cloudUser.uid, token, {
+        type: 'khata',
+        title: `Khata - ${party.name}`,
+        partyName: party.name,
+        partyPhone: party.whatsapp || party.phone || '',
+        udhaar: Number(totals?.udhaar || 0),
+        jama: Number(totals?.jama || 0),
+        due: Number(totals?.due || 0),
+        ledger: (party.ledger || []).slice(0, 30).map((r) => ({
+          id: r.id || '',
+          date: r.date || '',
+          particular: r.particular || '',
+          udhaar: Number(r.udhaar || 0),
+          jama: Number(r.jama || 0),
+        })),
+        shop: getShopPublicSummary(),
+      });
+
+      const url = getPortalShareUrl(token, shopProfile.publicPortalUrl || DEFAULT_PORTAL_URL);
+      const msg = `*📒 LIVE KHATA STATEMENT — ${(shopProfile.name || 'JJ PLAST WORKS').toUpperCase()}*
+Namaste *${party.name}* ji,
+Aapka live baki balance *${formatINR(totals?.due || 0)}* hai.
+
+Apna poora live khata dekhne aur UPI payment ke liye link kholein:
+${url}
+
+Dhanyawad! 🙏`;
+      await copyTextSafely(msg);
+      recordAudit('payment', 'Shared Live Khata Link', `${party.name} (Due ${formatINR(totals?.due || 0)})`, totals?.due || 0);
+      notify('Live Khata Link + WhatsApp message copy ho gaya! WhatsApp me paste karein.', 'success');
+    } catch (err) {
+      notify(err?.message || 'Live Khata Link error (Settings me Updated Firestore Rules publish karein).', 'error');
+    }
+  };
+
+  const publishJobShareSilent = async (job) => {
+    if (!cloudUser || !job?.id) return null;
+    const token = buildStableShareToken(cloudUser.uid, 'job', job.id);
+    const totalAmount = Number(job.totalAmount || 0);
+    const advance = Number(job.advance || 0);
+    const due = Math.max(0, totalAmount - advance);
+    await publishPublicShare(cloudUser.uid, token, {
+      type: 'job',
+      title: `Job ${job.id}`,
+      jobId: job.id,
+      client: job.client,
+      serviceType: job.serviceType || 'Printing Order',
+      description: job.description || '',
+      stage: job.stage || 'Design',
+      deliveryDate: job.deliveryDate || '',
+      totalAmount,
+      advance,
+      due,
+      shop: getShopPublicSummary(),
+    });
+    return token;
+  };
+
+  const handleShareJobTrack = async (job) => {
+    if (!cloudUser) {
+      notify('Live Job Track Link banane ke liye pehle Settings me Cloud Sync Login karein.', 'error');
+      return;
+    }
+    try {
+      const token = await publishJobShareSilent(job);
+      const url = getPortalShareUrl(token, shopProfile.publicPortalUrl || DEFAULT_PORTAL_URL);
+      const msg = `*🖨️ LIVE ORDER TRACKING — ${(shopProfile.name || 'JJ PLAST WORKS').toUpperCase()}*
+Namaste *${job.client}* ji,
+Aapka order (${job.id} • ${job.serviceType || 'Printing'}) abhi *${job.stage}* stage par hai.
+
+Live status check karne ke liye click karein:
+${url}
+
+Dhanyawad! 🙏`;
+      await copyTextSafely(msg);
+      recordAudit('job', 'Shared Job Track Link', `${job.id} • ${job.client} (${job.stage})`, job.totalAmount || 0);
+      notify('Live Job Track Link + WhatsApp message copy ho gaya! Stage update par yeh link khud update hoga.', 'success');
+    } catch (err) {
+      notify(err?.message || 'Job Track Link error (Settings me Updated Firestore Rules publish karein).', 'error');
+    }
+  };
+
   const handleSaveInvoice = (draftBill, isEdit = false) => {
     let finalId = draftBill.id;
     if (!isEdit || !finalId) {
@@ -708,6 +992,7 @@ export default function App() {
         }));
       }
       notify(`Bill ${finalId} update ho gaya!`, 'success');
+      recordAudit('bill', `Bill Updated (${finalId})`, `${bill.customerName} • ${bill.paymentMode}`, bill.grandTotal);
     } else {
       setInvoices((prev) => [bill, ...prev]);
 
@@ -742,6 +1027,7 @@ export default function App() {
         }));
       }
       notify(`Bill ${finalId} generate ho gaya!`, 'success');
+      recordAudit('bill', `New Bill (${finalId})`, `${bill.customerName} • ${bill.paymentMode}`, bill.grandTotal);
 
       if (shopProfile.voiceEnabled !== false && shopProfile.voiceOnBillSave !== false) {
         const lowPart = droppedLowNames.length > 0 ? ` ध्यान दें, ${droppedLowNames[0]} का स्टॉक कम हो गया है।` : '';
@@ -925,7 +1211,7 @@ export default function App() {
     runProtected('Delete Bill', () => {
       askConfirm({
         title: 'Delete Invoice?', message: `Kya aap sach me Bill ${id} delete karna chahte hain?`, confirmText: 'Delete Bill', danger: true,
-        onConfirm: () => { setInvoices((p) => p.filter((i) => i.id !== id)); notify(`Bill ${id} delete ho gaya.`, 'info'); },
+        onConfirm: () => { const target = invoices.find((i) => i.id === id); setInvoices((p) => p.filter((i) => i.id !== id)); recordAudit('delete', `Bill Deleted (${id})`, target ? `${target.customerName} • ${target.date}` : 'Invoice deleted', target?.grandTotal || 0); notify(`Bill ${id} delete ho gaya.`, 'info'); },
       });
     });
   };
@@ -947,7 +1233,7 @@ export default function App() {
     runProtected('Delete Party', () => {
       askConfirm({
         title: 'Delete Party?', message: `"${name}" aur unka poora khata delete karna hai?`, confirmText: 'Delete Party', danger: true,
-        onConfirm: () => { setCustomers((p) => p.filter((c) => c.id !== id)); notify(`${name} delete ho gaya.`, 'info'); },
+        onConfirm: () => { setCustomers((p) => p.filter((c) => c.id !== id)); recordAudit('delete', 'Party Deleted', name, 0); notify(`${name} delete ho gaya.`, 'info'); },
       });
     });
   };
@@ -963,7 +1249,7 @@ export default function App() {
     runProtected('Delete Job Order', () => {
       askConfirm({
         title: 'Delete Job Order?', message: `Job Order ${id} delete karna hai?`, confirmText: 'Delete', danger: true,
-        onConfirm: () => { setJobOrders((p) => p.filter((j) => j.id !== id)); notify(`Job ${id} delete ho gaya.`, 'info'); },
+        onConfirm: () => { setJobOrders((p) => p.filter((j) => j.id !== id)); recordAudit('delete', `Job Deleted (${id})`, 'Job order removed', 0); notify(`Job ${id} delete ho gaya.`, 'info'); },
       });
     });
   };
@@ -971,7 +1257,7 @@ export default function App() {
     runProtected('Delete Expense', () => {
       askConfirm({
         title: 'Delete Entry?', message: 'Is expense / purchase entry ko delete karna hai?', confirmText: 'Delete', danger: true,
-        onConfirm: () => { setExpenses((p) => p.filter((e) => e.id !== id)); notify('Entry delete ho gayi.', 'info'); sayAction('खर्च एंट्री हटाई गई'); },
+        onConfirm: () => { const ex = expenses.find((e) => e.id === id); setExpenses((p) => p.filter((e) => e.id !== id)); recordAudit('delete', 'Expense Deleted', ex?.title || id, ex?.amount || 0); notify('Entry delete ho gayi.', 'info'); sayAction('खर्च एंट्री हटाई गई'); },
       });
     });
   };
@@ -1032,6 +1318,7 @@ export default function App() {
     khata: 'Khata Book (Trust, Profit & Payment Speed)',
     suppliers: 'Stock-In Purchase & Supplier Khata',
     reports: 'Sales & Profit Reports',
+    audit: 'Activity & Audit Log (Multi-Device Watch)',
     settings: 'Settings, Stamp, Voice & PIN Lock',
     about: 'About JJ Plast Works',
   };
@@ -1273,10 +1560,23 @@ export default function App() {
           {activeTab === 'jobs' && (
             <JobOrders
               jobOrders={jobOrders}
-              onSaveJob={(job, isEdit) => { setJobOrders((p) => isEdit ? p.map((j) => j.id === job.id ? job : j) : [job, ...p]); notify(isEdit ? 'Job Order updated!' : 'New Job Order saved!', 'success'); sayAction(isEdit ? `जॉब ऑर्डर ${job.client || ''} अपडेट हुआ` : `नया जॉब ऑर्डर ${job.client || ''} के लिए सेव हुआ`); }}
+              onSaveJob={(job, isEdit) => {
+                setJobOrders((p) => isEdit ? p.map((j) => j.id === job.id ? job : j) : [job, ...p]);
+                recordAudit('job', isEdit ? `Job Updated (${job.id})` : `New Job (${job.id})`, `${job.client} • ${job.serviceType} (${job.stage})`, job.totalAmount || 0);
+                notify(isEdit ? 'Job Order updated!' : 'New Job Order saved!', 'success');
+                sayAction(isEdit ? `जॉब ऑर्डर ${job.client || ''} अपडेट हुआ` : `नया जॉब ऑर्डर ${job.client || ''} के लिए सेव हुआ`);
+              }}
               onDeleteJob={handleDeleteJob}
-              onAdvanceStage={(id, st) => { setJobOrders((p) => p.map((j) => j.id === id ? { ...j, stage: st } : j)); notify(`Stage updated to ${st}!`, 'success'); }}
+              onAdvanceStage={(id, st) => {
+                const target = jobOrders.find((j) => j.id === id);
+                const updated = target ? { ...target, stage: st } : null;
+                setJobOrders((p) => p.map((j) => j.id === id ? { ...j, stage: st } : j));
+                recordAudit('job', `Job Stage -> ${st}`, `${target?.client || id} (${id})`, target?.totalAmount || 0);
+                if (updated && cloudUser) publishJobShareSilent(updated).catch(() => {});
+                notify(`Stage updated to ${st}!`, 'success');
+              }}
               onViewSlip={setActiveJobSlip}
+              onShareJobTrack={handleShareJobTrack}
             />
           )}
           {activeTab === 'inventory' && (
@@ -1302,6 +1602,8 @@ export default function App() {
                   ledger: [{ id: `PMT-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `${mode} Payment Received (Jama)${note ? ` — ${note}` : ''}`, udhaar: 0, jama: amt, cashReceived: amt, mode, status: 'Received' }, ...(c.ledger || [])],
                 } : c));
                 settlePartyPendingInvoices(cid, date, false, amt);
+                const pName = customers.find((c) => c.id === cid)?.name || cid;
+                recordAudit('payment', `Jama Received (${mode})`, `${pName}${note ? ` — ${note}` : ''}`, amt);
                 notify(`Jama ₹${amt} (${mode}) save ho gaya!`, 'success');
                 sayAction(`${Math.round(Number(amt || 0))} रुपये जमा हुए`);
               }}
@@ -1318,6 +1620,7 @@ export default function App() {
               items={items}
               initialSelectedId={khataFocusId}
               onOpenWaCopy={openWaCopyWithData}
+              onShareLiveKhata={handleShareLiveKhata}
               onSaveCustomer={(cust, isEdit) => { setCustomers((p) => isEdit ? p.map((c) => c.id === cust.id ? cust : c) : [cust, ...p]); notify(isEdit ? 'Party updated!' : 'New party added!', 'success'); }}
               onDeleteCustomer={handleDeleteCustomer}
               onRecordJama={(cid, amt, mode, date, note) => {
@@ -1326,6 +1629,8 @@ export default function App() {
                   ledger: [{ id: `PMT-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `${mode} Payment Received (Jama)${note ? ` — ${note}` : ''}`, udhaar: 0, jama: amt, cashReceived: amt, mode, status: 'Received' }, ...(c.ledger || [])],
                 } : c));
                 settlePartyPendingInvoices(cid, date, false, amt);
+                const pName = customers.find((c) => c.id === cid)?.name || cid;
+                recordAudit('payment', `Jama Received (${mode})`, `${pName}${note ? ` — ${note}` : ''}`, amt);
                 notify(`Jama ₹${amt} (${mode}) save ho gaya!`, 'success');
                 sayAction(`${Math.round(Number(amt || 0))} रुपये जमा हुए`);
               }}
@@ -1335,7 +1640,7 @@ export default function App() {
                   ledger: [{ id: `CLR-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `Hisaab Clear (${mode} ₹${rec} + Chhoot ₹${disc})`, udhaar: 0, jama: rec + disc, cashReceived: rec, mode, status: 'Cleared' }, ...(c.ledger || [])],
                 } : c));
                 settlePartyPendingInvoices(cid, date, true, rec + disc);
-                notify('Party ka Hisaab ₹0 clear ho gaya!', 'success'); sayAction(`पार्टी का हिसाब ${Math.round(Number(rec || 0))} रुपये में क्लियर हुआ`);
+                const clrName = customers.find((c) => c.id === cid)?.name || cid; recordAudit('payment', 'Hisaab Cleared (₹0)', `${clrName} (${mode} ₹${rec} + Chhoot ₹${disc})`, rec); notify('Party ka Hisaab ₹0 clear ho gaya!', 'success'); sayAction(`पार्टी का हिसाब ${Math.round(Number(rec || 0))} रुपये में क्लियर हुआ`);
               }}
               onEditLedgerRow={(cid, idx, upd) => { setCustomers((p) => p.map((c) => c.id === cid ? { ...c, ledger: c.ledger.map((r, i) => i === idx ? upd : r) } : c)); notify('Ledger entry updated!', 'success'); }}
               onDeleteLedgerRow={handleDeleteLedgerRow}
@@ -1363,6 +1668,24 @@ export default function App() {
               salesReturns={salesReturns}
               onNotify={notify}
               adminLocked={adminLocked}
+            />
+          )}
+          {activeTab === 'audit' && (
+            <AuditLog
+              logs={auditLogs}
+              cloudStatus={cloudStatus}
+              adminLocked={adminLocked}
+              onClearLocalLogs={() => {
+                runProtected('Clear Activity Log', () => {
+                  askConfirm({
+                    title: 'Clear Local Activity Log?',
+                    message: 'Kya aap local activity log clear karna chahte hain?',
+                    confirmText: 'Clear',
+                    danger: true,
+                    onConfirm: () => { setAuditLogs([]); notify('Activity log clear ho gaya.', 'info'); },
+                  });
+                });
+              }}
             />
           )}
           {activeTab === 'settings' && (
@@ -1409,6 +1732,7 @@ export default function App() {
         shopProfile={shopProfile}
         onClose={() => setActiveDesignerBill(null)}
         onUpdateBillContact={handleUpdateBillContact}
+        onShareOnlineBill={handleShareOnlineBill}
         onNotify={notify}
       />
       <JobSlipModal job={activeJobSlip} shopProfile={shopProfile} onClose={() => setActiveJobSlip(null)} onNotify={notify} />

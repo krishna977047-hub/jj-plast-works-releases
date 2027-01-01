@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
-import { Plus, ArrowRight, Printer, Pencil, Trash2, X, User, Phone, MessageCircle, Mail } from 'lucide-react';
+import { Plus, ArrowRight, Printer, Pencil, Trash2, X, User, Phone, MessageCircle, Mail, ArrowUpRight } from 'lucide-react';
 import { formatINR } from '../utils/format';
 
 const STAGES = ['Design', 'Printing', 'Ready', 'Delivered'];
 const EMPTY_FORM = { client: '', phone: '', whatsapp: '', email: '', serviceType: 'School ID Cards', description: '', stage: 'Design', totalAmount: '', advance: '', deliveryDate: new Date().toISOString().slice(0, 10), orientation: 'Vertical', lanyardSize: '16mm Satin', hookType: 'Dog Hook', designApproved: 'Pending' };
 
-export default function JobOrders({ jobOrders, onSaveJob, onDeleteJob, onAdvanceStage, onViewSlip }) {
+export default function JobOrders({ jobOrders, onSaveJob, onDeleteJob, onAdvanceStage, onViewSlip, onShareJobTrack }) {
   const [filter, setFilter] = useState('All');
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);

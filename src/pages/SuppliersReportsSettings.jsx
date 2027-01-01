@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { formatINR, exportToCSV, getDynamicUpiQrUrl } from '../utils/format';
 import { speakHindi } from '../utils/voice';
-import { parseFirebaseConfigInput, compressImageFile, FIRESTORE_RULES_SNIPPET, detectDeviceLabel, hasBuiltInFirebaseConfig, DEFAULT_SYNC_EMAIL } from '../utils/cloudSync';
+import { parseFirebaseConfigInput, compressImageFile, FIRESTORE_RULES_SNIPPET, detectDeviceLabel, hasBuiltInFirebaseConfig, DEFAULT_SYNC_EMAIL, DEFAULT_PORTAL_URL } from '../utils/cloudSync';
 
 const EMPTY_SUPPLIER = { id: '', name: '', phone: '', whatsapp: '', email: '', city: 'Jabalpur' };
 
@@ -526,6 +526,7 @@ export function SettingsBackup({
   const [cloudPass, setCloudPass] = useState('');
   const [cloudBusy, setCloudBusy] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
 
   const handleSaveCloudConfig = async () => {
     const parsed = parseFirebaseConfigInput(fbConfigText);
@@ -879,8 +880,22 @@ export function SettingsBackup({
               )}
             </div>
             {showRules && (
-              <div className="space-y-1 pt-1">
-                <p className="text-[10px] text-stone-600">Firebase Console → Firestore Database → Rules me ye paste karke Publish karein:</p>
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[10px] text-stone-600">Firebase Console → Firestore Database → Rules me paste karke Publish karein (Live Share Links ke liye zaroori):</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(FIRESTORE_RULES_SNIPPET).then(
+                        () => onNotify?.('Updated Firestore Rules copy ho gayi! Firebase Console me Publish karein.', 'success'),
+                        () => {}
+                      );
+                    }}
+                    className="px-2 py-1 rounded bg-emerald-600 text-white text-[10px] font-extrabold shrink-0 flex items-center gap-1"
+                  >
+                    <Copy className="w-3 h-3" /> Copy Rules
+                  </button>
+                </div>
                 <pre className="bg-stone-900 text-amber-200 p-2 rounded-lg text-[9.5px] overflow-x-auto">{FIRESTORE_RULES_SNIPPET}</pre>
               </div>
             )}
@@ -932,9 +947,91 @@ export function SettingsBackup({
             </form>
           )}
 
+          {/* ADDON 2 (FREE): Auto Cloud Backup Snapshots (Last 7 Days) */}
+          {cloudProps?.user && (
+            <div className="bg-[#FFFDF5] border border-emerald-300 rounded-xl p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-black text-emerald-900">Auto Daily Cloud Backup (Last 7 Days — Free)</p>
+                  <p className="text-[10px] text-stone-600">Har din apne aap cloud restore point save hota hai. PC/Phone kharab hone par 1-click restore karein.</p>
+                </div>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    disabled={backupBusy}
+                    onClick={async () => {
+                      setBackupBusy(true);
+                      try { await cloudProps?.onSaveCloudSnapshot?.(); } finally { setBackupBusy(false); }
+                    }}
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-[11px] flex items-center gap-1"
+                  >
+                    <Upload className="w-3 h-3" /> {backupBusy ? 'Saving...' : 'Backup Now'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={backupBusy}
+                    onClick={async () => {
+                      setBackupBusy(true);
+                      try { await cloudProps?.onRefreshCloudBackups?.(); } finally { setBackupBusy(false); }
+                    }}
+                    className="px-2 py-1.5 rounded-lg bg-white border border-amber-300 text-stone-700 font-bold text-[11px]"
+                    title="Refresh Cloud Backups"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {(cloudProps?.cloudBackups || []).length === 0 ? (
+                <p className="text-[10px] text-stone-500 italic">Abhi koi cloud snapshot nahi bana hai — upar "Backup Now" dabayein.</p>
+              ) : (
+                <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                  {(cloudProps.cloudBackups || []).map((bk) => (
+                    <div key={bk.id} className="bg-white border border-amber-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                      <div className="min-w-0">
+                        <p className="font-extrabold text-stone-900">
+                          {bk.date} <span className="font-normal text-stone-500">({bk.savedTime || 'Auto'})</span>
+                        </p>
+                        <p className="text-[10px] text-stone-500 truncate">
+                          {bk.counts?.bills ?? 0} Bills • {bk.counts?.parties ?? 0} Parties • {bk.device} ({bk.sizeKb || 0} KB)
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={backupBusy}
+                        onClick={() => cloudProps?.onRestoreCloudSnapshot?.(bk.id)}
+                        className="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-400 border border-amber-300 text-stone-950 font-extrabold text-[10px] shrink-0"
+                      >
+                        Restore
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ADDON 3 (FREE): Live Customer Share Portal Base URL */}
+          <div className="bg-[#FFFDF5] border border-sky-200 rounded-xl p-3 space-y-1.5">
+            <p className="text-[10px] font-black uppercase text-sky-900">Free Online Share Portal URL (Bill / Khata / Job Links)</p>
+            <input
+              value={profile.publicPortalUrl || DEFAULT_PORTAL_URL}
+              onChange={(e) => {
+                const val = e.target.value;
+                setProfile((p) => ({ ...p, publicPortalUrl: val }));
+                onUpdateProfile((p) => ({ ...p, publicPortalUrl: val }));
+              }}
+              placeholder={DEFAULT_PORTAL_URL}
+              className="w-full bg-white border border-sky-200 rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-stone-800 outline-none"
+            />
+            <p className="text-[10px] text-stone-500">
+              GitHub Pages (100% Free) par aapka customer portal URL automatic set hai. Bill, Khata ya Job Order me <strong>Live Link</strong> dabate hi link copy ho jayega!
+            </p>
+          </div>
+
           <p className="text-[10px] text-stone-500 flex items-center gap-1">
             <Smartphone className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-            GitHub par tag push karte hi <strong>JJ-Plast-Works-ERP-v{appInfo?.version || '3.8.1'}.apk</strong> automatically compile hokar Releases me milega!
+            GitHub par tag push karte hi <strong>JJ-Plast-Works-ERP-v{appInfo?.version || '4.0.0'}.apk</strong> automatically compile hokar Releases me milega!
           </p>
         </div>
 

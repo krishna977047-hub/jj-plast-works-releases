@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Plus, MessageCircle, Mail, Phone, MapPin, User, Tag,   Printer, UserPlus, Pencil, Trash2, CheckCircle2, X, Clock, TrendingUp,
-  ShieldCheck, ShieldAlert, FileDown, Lock, Copy, Check,
+  ShieldCheck, ShieldAlert, FileDown, Lock, Copy, Check, ArrowUpRight,
 } from 'lucide-react';
 import { formatINR, openWhatsApp, openEmail, copyTextSafely } from '../utils/format';
 import { computePartyMetrics } from '../utils/partyMetrics';
@@ -10,10 +10,11 @@ const EMPTY_PARTY = { id: '', name: '', phone: '', whatsapp: '', email: '', stat
 
 export default function KhataBook({
   shopProfile, customers, invoices = [], items = [], onSaveCustomer, onDeleteCustomer,
-  onRecordJama, onClearHisaab, onEditLedgerRow, onDeleteLedgerRow, onNotify, adminLocked, initialSelectedId = '', onOpenWaCopy,
+  onRecordJama, onClearHisaab, onEditLedgerRow, onDeleteLedgerRow, onNotify, adminLocked, initialSelectedId = '', onOpenWaCopy, onShareLiveKhata,
 }) {
   const [selectedId, setSelectedId] = useState(initialSelectedId || customers[0]?.id || '');
   const [copiedRem, setCopiedRem] = useState(false);
+  const [sharingKhata, setSharingKhata] = useState(false);
 
   useEffect(() => {
     if (initialSelectedId) setSelectedId(initialSelectedId);
@@ -303,6 +304,19 @@ export default function KhataBook({
               >
                 {copiedRem ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {copiedRem ? 'Copied!' : 'Copy Reminder'}
               </button>
+              {onShareLiveKhata && (
+                <button
+                  disabled={sharingKhata}
+                  onClick={async () => {
+                    setSharingKhata(true);
+                    try { await onShareLiveKhata(selected, totals); } finally { setSharingKhata(false); }
+                  }}
+                  className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold flex items-center gap-1"
+                  title="Party ke liye Live Online Khata Statement Link banayein aur Copy karein"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" /> {sharingKhata ? 'Sharing...' : 'Live Khata Link'}
+                </button>
+              )}
               {onOpenWaCopy && (
                 <button
                   onClick={() => onOpenWaCopy({

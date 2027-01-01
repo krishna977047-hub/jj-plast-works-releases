@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   X, Printer, MessageCircle, Mail, Phone, MapPin, QrCode, CheckCircle2,
-  Pencil, Check, FileDown, Truck, Clock, LayoutTemplate, Copy, Smartphone,
+  Pencil, Check, FileDown, Truck, Clock, LayoutTemplate, Copy, Smartphone, ArrowUpRight,
 } from 'lucide-react';
 import { formatINR, openWhatsApp, openEmail, getDynamicUpiQrUrl, numberToIndianWords, copyTextSafely } from '../utils/format';
 import { getInvoicePaymentDays } from '../utils/partyMetrics';
@@ -24,7 +24,7 @@ function JJClassicMark({ className = 'w-14 h-11', opacity = 1 }) {
   );
 }
 
-export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpdateBillContact, onNotify }) {
+export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpdateBillContact, onShareOnlineBill, onNotify }) {
   const [editingContact, setEditingContact] = useState(false);
   const [phone, setPhone] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
@@ -32,6 +32,7 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
   const [partyAddress, setPartyAddress] = useState('');
   const [pageSize, setPageSize] = useState('A4'); // A4 | A5 | 80mm | 58mm
   const [copiedWa, setCopiedWa] = useState(false);
+  const [sharingOnline, setSharingOnline] = useState(false);
   const [templateMode, setTemplateMode] = useState(shopProfile.defaultBillTemplate || 'classic'); // classic | modern
   const [savingPdf, setSavingPdf] = useState(false);
 
@@ -318,6 +319,19 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
               <button onClick={handleCopyBillWa} className="px-2.5 py-1.5 rounded-xl bg-amber-100 border border-amber-400 hover:bg-amber-200 text-stone-950 font-extrabold text-xs flex items-center gap-1">
                 {copiedWa ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />} {copiedWa ? 'Copied!' : 'Copy WA'}
               </button>
+              {onShareOnlineBill && (
+                <button
+                  disabled={sharingOnline}
+                  onClick={async () => {
+                    setSharingOnline(true);
+                    try { await onShareOnlineBill(bill); } finally { setSharingOnline(false); }
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs flex items-center gap-1"
+                  title="Online Digital Bill + UPI Pay Link Copy karein (Free)"
+                >
+                  <ArrowUpRight className="w-3.5 h-3.5" /> {sharingOnline ? 'Creating...' : 'Live Link'}
+                </button>
+              )}
               <button onClick={handleSavePDF} disabled={savingPdf} className="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs flex items-center gap-1">
                 {window.jjPlastAPI?.saveInvoicePDF ? <FileDown className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5" />}
                 {savingPdf ? 'Saving...' : (window.jjPlastAPI?.saveInvoicePDF ? `${pageSize} PDF` : 'Share / Save')}

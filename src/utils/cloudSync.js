@@ -404,5 +404,177 @@ service cloud.firestore {
     match /shops/{userId}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+    match /publicShares/{shareId} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null;
+      allow update, delete: if request.auth != null && resource.data.ownerUid == request.auth.uid;
+    }
   }
 }`;
+
+
+export const DEFAULT_PORTAL_URL = 'https://krishna977047-hub.github.io/jj-plast-works-releases/';
+
+export function getPortalShareUrl(token, customBaseUrl = '') {
+  const base = String(customBaseUrl || DEFAULT_PORTAL_URL).trim().replace(/\/+$/, '');
+  return `${base}/?share=${encodeURIComponent(token)}`;
+}
+
+export function buildStableShareToken(uid, kind, rawId) {
+  const uidPart = String(uid || 'shop').slice(0, 6).replace(/[^a-zA-Z0-9]/g, '');
+  const cleanId = String(rawId || 'item').replace(/[^a-zA-Z0-9]/g, '').slice(-14);
+  return `${kind}_${uidPart}_${cleanId}`.toLowerCase();
+}
+
+// ------------------------------------------------------------------------------
+// ADDON 1 (FREE): LIVE AUDIT LOG & MULTI-DEVICE ACTIVITY FEED
+// ------------------------------------------------------------------------------
+export async function pushAuditLog(uid, entry) {
+  if (!activeDb || !uid || !entry?.id) return;
+  try {
+    const ref = doc(activeDb, 'shops', uid, 'auditLogs', toDocId(entry.id));
+    await setDoc(ref, stripUndefined({ ...entry, _updatedAt: Date.now() }));
+  } catch (err) {
+    console.warn('Audit log write skipped:', err?.message || err);
+  }
+}
+
+export function subscribeAuditLogs(uid, onUpdate, onError) {
+  if (!activeDb || !uid) return () => {};
+  const colRef = collection(activeDb, 'shops', uid, 'auditLogs');
+  return onSnapshot(
+    colRef,
+    (snap) => {
+      const list = [];
+      snap.forEach((d) => {
+        const data = d.data();
+        if (data && data.id) list.push(data);
+      });
+      list.sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
+      onUpdate?.(list.slice(0, 150));
+    },
+    (err) => onError?.(err)
+  );
+}
+
+// ------------------------------------------------------------------------------
+// ADDON 2 (FREE): AUTO DAILY CLOUD BACKUP SNAPSHOTS (LAST 7 DAYS IN FIRESTORE)
+// ------------------------------------------------------------------------------
+export async function saveCloudBackupSnapshot(uid, stateObj, { dateKey, device } = {}) {
+  if (!activeDb || !uid) throw new Error('Cloud connected nahi hai.');
+  const todayKey = dateKey || new Date().toISOString().slice(0, 10);
+  const { profile } = splitProfileForCloud(stateObj.shopProfile || {});
+  const cleanPayload = stripUndefined({
+    shopProfile: profile,
+    items: stateObj.items || [],
+    customers: stateObj.customers || [],
+    invoices: stateObj.invoices || [],
+    quotations: stateObj.quotations || [],
+    salesReturns: stateObj.salesReturns || [],
+    suppliers: stateObj.suppliers || [],
+    jobOrders: stateObj.jobOrders || [],
+    expenses: stateObj.expenses || [],
+    directCashIns: stateObj.directCashIns || [],
+    partyRates: stateObj.partyRates || {},
+  });
+
+  const payloadJson = JSON.stringify(cleanPayload);
+  // Firestore single document limit is 1 MiB (~1,048,576 bytes). Keep safely under 900 KB.
+  if (payloadJson.length > 900000) {
+    throw new Error('Data size 900KB se zyada hai — local Manual Backup use karein.');
+  }
+
+  const ref = doc(activeDb, 'shops', uid, 'cloudBackups', todayKey);
+  await setDoc(ref, {
+    id: todayKey,
+    date: todayKey,
+    savedAt: Date.now(),
+    savedTime: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true }),
+    device: device || detectDeviceLabel(),
+    counts: {
+      bills: (stateObj.invoices || []).length,
+      parties: (stateObj.customers || []).length,
+      items: (stateObj.items || []).length,
+      jobs: (stateObj.jobOrders || []).length,
+    },
+    sizeKb: Math.round(payloadJson.length / 1024),
+    payloadJson,
+  });
+
+  // Prune older snapshots so only latest 7 daily cloud backups stay (keeps free storage tiny)
+  try {
+    const snap = await getDocs(collection(activeDb, 'shops', uid, 'cloudBackups'));
+    const ids = [];
+    snap.forEach((d) => ids.push(d.id));
+    ids.sort((a, b) => b.localeCompare(a));
+    for (const oldId of ids.slice(7)) {
+      await deleteDoc(doc(activeDb, 'shops', uid, 'cloudBackups', oldId)).catch(() => {});
+    }
+  } catch {}
+
+  return { ok: true, id: todayKey, sizeKb: Math.round(payloadJson.length / 1024) };
+}
+
+export async function listCloudBackups(uid) {
+  if (!activeDb || !uid) return [];
+  const snap = await getDocs(collection(activeDb, 'shops', uid, 'cloudBackups'));
+  const list = [];
+  snap.forEach((d) => {
+    const data = d.data() || {};
+    list.push({
+      id: d.id,
+      date: data.date || d.id,
+      savedAt: data.savedAt || 0,
+      savedTime: data.savedTime || '',
+      device: data.device || 'Unknown',
+      counts: data.counts || {},
+      sizeKb: data.sizeKb || 0,
+    });
+  });
+  list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  return list;
+}
+
+export async function fetchCloudBackupSnapshot(uid, backupId) {
+  if (!activeDb || !uid || !backupId) throw new Error('Backup ID missing.');
+  const snap = await getDoc(doc(activeDb, 'shops', uid, 'cloudBackups', backupId));
+  if (!snap.exists()) throw new Error('Cloud backup snapshot nahi mila.');
+  const data = snap.data();
+  if (!data?.payloadJson) throw new Error('Backup data empty hai.');
+  return JSON.parse(data.payloadJson);
+}
+
+// ------------------------------------------------------------------------------
+// ADDON 3 (FREE): PUBLIC READ-ONLY SHARE LINKS (BILL / KHATA / JOB TRACKER)
+// ------------------------------------------------------------------------------
+export async function publishPublicShare(uid, shareToken, sharePayload) {
+  if (!activeDb || !uid) {
+    throw new Error('Online Share Link banane ke liye pehle Settings me Cloud Sync Login karein.');
+  }
+  const ref = doc(activeDb, 'publicShares', toDocId(shareToken));
+  await setDoc(
+    ref,
+    stripUndefined({
+      ...sharePayload,
+      ownerUid: uid,
+      token: shareToken,
+      updatedAt: Date.now(),
+      updatedLabel: new Date().toLocaleString('en-IN', {
+        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true,
+      }),
+    })
+  );
+  return shareToken;
+}
+
+export async function fetchPublicShare(shareToken) {
+  const cfg = loadSavedCloudConfig();
+  if (!cfg) {
+    throw new Error('Firebase config is portal me configured nahi hai.');
+  }
+  const { db } = await initFirebaseClient(cfg);
+  const snap = await getDoc(doc(db, 'publicShares', toDocId(shareToken)));
+  if (!snap.exists()) return null;
+  return snap.data();
+}
