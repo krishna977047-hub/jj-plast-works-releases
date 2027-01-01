@@ -30,7 +30,7 @@ export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStock
         />
       )}
       <aside className={`no-print fixed lg:static inset-y-0 left-0 z-50 w-64 shrink-0 bg-[#FAF3DC] border-r border-amber-200 flex flex-col justify-between min-h-screen max-h-screen lg:max-h-none overflow-y-auto select-none transition-transform duration-200 safe-top safe-bottom ${
-        mobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'
+        mobileOpen ? 'translate-x-0 shadow-2xl pointer-events-auto' : '-translate-x-full lg:translate-x-0 pointer-events-none lg:pointer-events-auto'
       }`}>
         <div>
           <div className="p-4 border-b border-amber-200 bg-gradient-to-br from-amber-100/80 to-[#FAF3DC]">

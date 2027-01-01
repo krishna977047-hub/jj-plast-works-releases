@@ -4,6 +4,7 @@ import { Search, Plus, X, FileSpreadsheet, Lock, Unlock, Volume2, VolumeX, Menu,
 import Sidebar from './components/Sidebar';
 import MobileBottomNav from './components/MobileBottomNav';
 import AndroidUpdateBanner from './components/AndroidUpdateBanner';
+import AppLockScreen from './components/AppLockScreen';
 import DesignerInvoiceModal from './components/DesignerInvoiceModal';
 import JobSlipModal from './components/JobSlipModal';
 import SalesReturnModal from './components/SalesReturnModal';
@@ -58,6 +59,8 @@ export default function App() {
   const [rateListOpen, setRateListOpen] = useState(false);
 
   const [adminLocked, setAdminLocked] = useState(false);
+  const [appScreenLocked, setAppScreenLocked] = useState(false);
+  const bgTimestampRef = useRef(0);
   const [pinModalState, setPinModalState] = useState({ open: false, title: '', subtitle: '', onSuccess: null });
 
   const [toast, setToast] = useState(null);
@@ -68,7 +71,7 @@ export default function App() {
   const [showWaCopyModal, setShowWaCopyModal] = useState(false);
   const [waModalInitialData, setWaModalInitialData] = useState(null);
   const [khataFocusId, setKhataFocusId] = useState('');
-  const [appInfo, setAppInfo] = useState({ version: '3.9.2', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.9.4', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
 
   const openWaCopyWithData = (data = null) => {
     setWaModalInitialData(data);
@@ -165,11 +168,15 @@ export default function App() {
         if (saved.cloudConfig && saved.cloudConfig.apiKey) {
           saveCloudConfigLocal(saved.cloudConfig);
           setCloudConfig(saved.cloudConfig);
+        } else {
+          const fallbackCfg = loadSavedCloudConfig();
+          if (fallbackCfg) setCloudConfig(fallbackCfg);
         }
         if (saved.shopProfile) {
           const merged = { ...DEFAULT_SHOP_PROFILE, ...saved.shopProfile };
           setShopProfile(merged);
           if (merged.adminPin) setAdminLocked(true);
+          if (merged.adminPin && merged.appLockEnabled) setAppScreenLocked(true);
         }
         if (saved.cleanResetV35Done) {
           if (saved.items) setItems(saved.items);
@@ -214,6 +221,19 @@ export default function App() {
       window.jjPlastAPI.setDisplayZoom(z).catch(() => {});
     }
   }, [loaded, shopProfile.displayZoom]);
+
+  useEffect(() => {
+    if (!shopProfile.adminPin || !shopProfile.appLockEnabled) return;
+    const onVisChange = () => {
+      if (document.hidden) {
+        bgTimestampRef.current = Date.now();
+      } else if (bgTimestampRef.current && Date.now() - bgTimestampRef.current > 60000) {
+        setAppScreenLocked(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => document.removeEventListener('visibilitychange', onVisChange);
+  }, [shopProfile.adminPin, shopProfile.appLockEnabled]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -1140,7 +1160,7 @@ export default function App() {
 
         <AndroidUpdateBanner currentVersion={appInfo.version} isElectronEnv={isElectronEnv} />
 
-        <div className="p-3 sm:p-6 pb-24 lg:pb-6 flex-1 safe-bottom">
+        <div className="p-3 sm:p-6 pb-28 lg:pb-6 flex-1">
           {activeTab === 'dashboard' && (
             <Dashboard
               invoices={invoices}
@@ -1369,6 +1389,7 @@ export default function App() {
               onNotify={notify}
               adminLocked={adminLocked}
               onToggleAdminLock={handleToggleAdminLock}
+              onLockAppNow={() => setAppScreenLocked(true)}
               cloudProps={cloudProps}
             />
           )}
@@ -1452,11 +1473,17 @@ export default function App() {
         type="button"
         onClick={() => openWaCopyWithData(null)}
         title="WhatsApp Reminder Message Copy (Khata Connected)"
-        className="no-print fixed right-4 bottom-20 lg:bottom-5 z-40 px-3.5 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-stone-950 font-black text-xs shadow-xl border-2 border-amber-600 flex items-center gap-1.5"
+        className="no-print fixed right-3 bottom-[68px] lg:bottom-5 lg:right-5 z-40 px-3 py-2 rounded-full bg-amber-400 hover:bg-amber-300 text-stone-950 font-black text-[11px] shadow-lg border-2 border-amber-600 flex items-center gap-1"
       >
         <span>📋</span>
         <span>WA Msg</span>
       </button>
+      <AppLockScreen
+        open={appScreenLocked && Boolean(shopProfile.adminPin)}
+        expectedPin={shopProfile.adminPin}
+        shopName={shopProfile.name}
+        onUnlock={() => setAppScreenLocked(false)}
+      />
       <QuickWhatsAppCopyModal
         open={showWaCopyModal}
         onClose={() => { setShowWaCopyModal(false); setWaModalInitialData(null); }}

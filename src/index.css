@@ -3,11 +3,27 @@
 @tailwind utilities;
 
 @layer base {
-  html, body {
+  html {
     background-color: #FFFDF5;
     color: #1C1917;
-    overflow-x: hidden;
+    height: auto;
+    min-height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  body {
+    background-color: #FFFDF5;
+    color: #1C1917;
+    margin: 0;
+    height: auto;
+    min-height: 100%;
+    overflow-x: visible;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
     -webkit-tap-highlight-color: rgba(251, 191, 36, 0.25);
+  }
+  .app-shell {
+    overflow-x: clip;
   }
   button, a, input, select, textarea {
     touch-action: manipulation;
@@ -18,15 +34,14 @@
   ::-webkit-scrollbar-thumb:hover { background: #CA8A04; }
 }
 
-/* Android / Mobile Safe Area Insets (Capacitor 8 SystemBars) */
+/* Clamped Safe Area Insets so Android SystemBars / IME never stretch bottom nav upward */
 .safe-top {
-  padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  padding-top: min(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)), 44px);
 }
 .safe-bottom {
-  padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  padding-bottom: min(env(safe-area-inset-bottom, 0px), 20px);
 }
 
-/* Mobile-friendly scrollbar hiding for horizontal chips */
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -62,6 +77,7 @@
     background: #ffffff !important;
     margin: 0 !important;
     padding: 0 !important;
+    overflow: visible !important;
   }
   .print-modal-wrapper {
     position: static !important;

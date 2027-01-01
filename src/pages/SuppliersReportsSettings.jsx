@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import { formatINR, exportToCSV, getDynamicUpiQrUrl } from '../utils/format';
 import { speakHindi } from '../utils/voice';
-import { parseFirebaseConfigInput, compressImageFile, FIRESTORE_RULES_SNIPPET, detectDeviceLabel } from '../utils/cloudSync';
+import { parseFirebaseConfigInput, compressImageFile, FIRESTORE_RULES_SNIPPET, detectDeviceLabel, hasBuiltInFirebaseConfig, DEFAULT_SYNC_EMAIL } from '../utils/cloudSync';
 
 const EMPTY_SUPPLIER = { id: '', name: '', phone: '', whatsapp: '', email: '', city: 'Jabalpur' };
 
@@ -516,13 +516,13 @@ export function SalesReports({ invoices, expenses, salesReturns = [], onNotify, 
 
 export function SettingsBackup({
   shopProfile, onUpdateProfile, fullState, onRestoreState, onResetAllData,
-  appInfo, updateStatus, onNotify, adminLocked, onToggleAdminLock, cloudProps,
+  appInfo, updateStatus, onNotify, adminLocked, onToggleAdminLock, onLockAppNow, cloudProps,
 }) {
   const [profile, setProfile] = useState(shopProfile);
   const [updateMsg, setUpdateMsg] = useState('');
   const [newPin, setNewPin] = useState('');
   const [fbConfigText, setFbConfigText] = useState(() => cloudProps?.config ? JSON.stringify(cloudProps.config, null, 2) : '');
-  const [cloudEmail, setCloudEmail] = useState('');
+  const [cloudEmail, setCloudEmail] = useState(() => DEFAULT_SYNC_EMAIL || '');
   const [cloudPass, setCloudPass] = useState('');
   const [cloudBusy, setCloudBusy] = useState(false);
   const [showRules, setShowRules] = useState(false);
@@ -629,18 +629,30 @@ export function SettingsBackup({
       onNotify?.('Kam se kam 4 digits ka numeric PIN dalein (e.g. 1234).', 'error');
       return;
     }
-    const updated = { ...profile, adminPin: clean };
+    const updated = { ...profile, adminPin: clean, appLockEnabled: true };
     setProfile(updated);
     onUpdateProfile(updated);
     setNewPin('');
-    onNotify?.('Admin PIN set ho gaya! Ab upar Lock icon se counter lock/unlock kar sakte hain.', 'success');
+    onNotify?.('PIN & Full App Lock ON ho gaya! Ab app khulte hi PIN mangega.', 'success');
+  };
+
+  const handleToggleFullAppLock = () => {
+    if (!shopProfile.adminPin) {
+      onNotify?.('Pehle 4-digit PIN set karein.', 'error');
+      return;
+    }
+    const next = !shopProfile.appLockEnabled;
+    const updated = { ...profile, adminPin: shopProfile.adminPin, appLockEnabled: next };
+    setProfile(updated);
+    onUpdateProfile(updated);
+    onNotify?.(next ? 'Full App Lock ON ho gaya! App khulte hi PIN mangega.' : 'Full App Lock OFF kar diya gaya.', 'info');
   };
 
   const handleRemovePin = () => {
-    const updated = { ...profile, adminPin: '' };
+    const updated = { ...profile, adminPin: '', appLockEnabled: false };
     setProfile(updated);
     onUpdateProfile(updated);
-    onNotify?.('Admin PIN lock hata diya gaya hai.', 'info');
+    onNotify?.('Admin PIN aur Full App Lock hata diya gaya hai.', 'info');
   };
 
   const handleCheckUpdates = async () => {
@@ -837,7 +849,14 @@ export function SettingsBackup({
           {/* Step 1: Firebase Config */}
           <div className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-3 space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[10px] font-black uppercase text-stone-700">Step 1: Firebase Config (PC #1, PC #2 &amp; APK me same paste karein)</span>
+              <span className="text-[10px] font-black uppercase text-stone-700 flex items-center gap-1.5">
+                Step 1: Firebase Config
+                {hasBuiltInFirebaseConfig() && (
+                  <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-extrabold normal-case">
+                    Auto-Saved in App
+                  </span>
+                )}
+              </span>
               <button type="button" onClick={() => setShowRules((v) => !v)} className="text-[10px] text-emerald-700 font-bold hover:underline">
                 {showRules ? 'Hide Rules' : 'Firestore Rules'}
               </button>
@@ -892,14 +911,17 @@ export function SettingsBackup({
               </p>
             </div>
           ) : (
-            <div className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-3 space-y-2">
-              <span className="text-[10px] font-black uppercase text-stone-700 block">Step 2: Shop Login (Same Email &amp; Password har device par)</span>
+            <form
+              onSubmit={(e) => { e.preventDefault(); handleCloudAuth(false); }}
+              className="bg-[#FFFDF5] border border-amber-200 rounded-xl p-3 space-y-2"
+            >
+              <span className="text-[10px] font-black uppercase text-stone-700 block">Step 2: Shop Login (1-Tap Autofill Ready)</span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <input type="email" value={cloudEmail} onChange={(e) => setCloudEmail(e.target.value)} placeholder="Shop Sync Email" className="bg-white border border-amber-200 rounded-lg px-2.5 py-2 text-xs text-stone-900" />
-                <input type="password" value={cloudPass} onChange={(e) => setCloudPass(e.target.value)} placeholder="Password (6+ chars)" className="bg-white border border-amber-200 rounded-lg px-2.5 py-2 text-xs text-stone-900" />
+                <input type="email" name="username" autoComplete="username" value={cloudEmail} onChange={(e) => setCloudEmail(e.target.value)} placeholder="Shop Sync Email" className="bg-white border border-amber-200 rounded-lg px-2.5 py-2 text-xs text-stone-900" />
+                <input type="password" name="password" autoComplete="current-password" value={cloudPass} onChange={(e) => setCloudPass(e.target.value)} placeholder="Password (6+ chars)" className="bg-white border border-amber-200 rounded-lg px-2.5 py-2 text-xs text-stone-900" />
               </div>
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={cloudBusy || !cloudProps?.config} onClick={() => handleCloudAuth(false)} className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-extrabold text-xs">
+                <button type="submit" disabled={cloudBusy || !cloudProps?.config} className="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white font-extrabold text-xs">
                   Login &amp; Sync
                 </button>
                 <button type="button" disabled={cloudBusy || !cloudProps?.config} onClick={() => handleCloudAuth(true)} className="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-extrabold text-xs">
@@ -907,7 +929,7 @@ export function SettingsBackup({
                 </button>
               </div>
               {cloudProps?.message && <p className="text-[10px] text-amber-800 font-semibold">{cloudProps.message}</p>}
-            </div>
+            </form>
           )}
 
           <p className="text-[10px] text-stone-500 flex items-center gap-1">
@@ -989,22 +1011,35 @@ export function SettingsBackup({
           </div>
         </div>
 
-        {/* Admin PIN Lock */}
-        <div className="bg-white shadow-sm border border-sky-500/35 rounded-2xl p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold text-sky-700 flex items-center gap-1.5"><Lock className="w-4 h-4" /> Admin PIN Lock (Counter Staff Safety)</h2>
-            <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${shopProfile.adminPin ? (adminLocked ? 'bg-amber-500/20 text-amber-800' : 'bg-emerald-500/20 text-emerald-800') : 'bg-[#FAF3DC] text-stone-500'}`}>
-              {shopProfile.adminPin ? (adminLocked ? 'LOCKED' : 'UNLOCKED') : 'OFF'}
-            </span>
+        {/* Admin PIN & Full App Lock */}
+        <div className="bg-white shadow-sm border-2 border-sky-400/60 rounded-2xl p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-black text-sky-800 flex items-center gap-1.5"><Lock className="w-4 h-4" /> App Lock &amp; Admin PIN Safety</h2>
+            <div className="flex items-center gap-1.5">
+              <span className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold ${shopProfile.appLockEnabled && shopProfile.adminPin ? 'bg-emerald-100 text-emerald-800' : 'bg-[#FAF3DC] text-stone-500'}`}>
+                APP LOCK: {shopProfile.appLockEnabled && shopProfile.adminPin ? 'ON' : 'OFF'}
+              </span>
+              <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${shopProfile.adminPin ? (adminLocked ? 'bg-amber-500/20 text-amber-800' : 'bg-emerald-500/20 text-emerald-800') : 'bg-[#FAF3DC] text-stone-500'}`}>
+                {shopProfile.adminPin ? (adminLocked ? 'COUNTER LOCKED' : 'UNLOCKED') : 'NO PIN'}
+              </span>
+            </div>
           </div>
-          <p className="text-xs text-stone-500">PIN lock ON karne par Purchase Cost, Net Profit hide ho jayega aur Delete/Reset par 4-digit PIN mangega.</p>
+          <p className="text-xs text-stone-600">4-digit PIN set karke <strong>Full App Lock</strong> ON karein — app khulte hi poori screen par PIN lock screen aayegi (Mobile + PC dono par).</p>
           <div className="flex flex-wrap gap-2">
             <input type="password" inputMode="numeric" maxLength={6} value={newPin} onChange={(e) => setNewPin(e.target.value)} placeholder="New 4-digit PIN" className="w-36 bg-[#FFFDF5] border border-amber-300 rounded-xl px-3 py-2 text-xs text-amber-700 font-mono" />
-            <button type="button" onClick={handleSavePin} className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-black font-extrabold text-xs">{shopProfile.adminPin ? 'Change PIN' : 'Set PIN'}</button>
+            <button type="button" onClick={handleSavePin} className="px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-black font-extrabold text-xs">{shopProfile.adminPin ? 'Change PIN' : 'Set PIN & Lock'}</button>
             {shopProfile.adminPin && (
               <>
+                <button type="button" onClick={handleToggleFullAppLock} className={`px-3 py-2 rounded-xl font-extrabold text-xs flex items-center gap-1 border ${shopProfile.appLockEnabled ? 'bg-emerald-100 border-emerald-400 text-emerald-900' : 'bg-amber-100 border-amber-300 text-amber-900'}`}>
+                  <Lock className="w-3.5 h-3.5" /> {shopProfile.appLockEnabled ? 'Full App Lock: ON' : 'Turn ON App Lock'}
+                </button>
+                {onLockAppNow && (
+                  <button type="button" onClick={onLockAppNow} className="px-3 py-2 rounded-xl bg-stone-900 text-amber-300 font-extrabold text-xs flex items-center gap-1">
+                    <Lock className="w-3.5 h-3.5" /> Lock Screen Now
+                  </button>
+                )}
                 <button type="button" onClick={onToggleAdminLock} className="px-3 py-2 rounded-xl bg-[#FAF3DC] text-amber-800 font-bold text-xs flex items-center gap-1">
-                  {adminLocked ? <><Unlock className="w-3.5 h-3.5" /> Unlock</> : <><Lock className="w-3.5 h-3.5" /> Lock Now</>}
+                  {adminLocked ? <><Unlock className="w-3.5 h-3.5" /> Counter Unlock</> : <><Lock className="w-3.5 h-3.5" /> Counter Lock</>}
                 </button>
                 <button type="button" onClick={handleRemovePin} className="px-3 py-2 rounded-xl bg-red-500/15 text-red-600 font-bold text-xs">Remove PIN</button>
               </>

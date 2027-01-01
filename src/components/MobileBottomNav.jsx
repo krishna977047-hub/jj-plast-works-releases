@@ -11,10 +11,21 @@ export default function MobileBottomNav({ activeTab, setActiveTab, onOpenMenu, p
 
   return (
     <nav
-      className="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[#FFFDF5]/95 backdrop-blur-md border-t-2 border-amber-300 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] safe-bottom"
+      className="no-print lg:hidden bg-[#FFFDF5] border-t border-amber-300 shadow-[0_-2px_10px_rgba(0,0,0,0.08)]"
+      style={{
+        position: 'fixed',
+        top: 'auto',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: 'auto',
+        maxHeight: '76px',
+        zIndex: 35,
+        paddingBottom: 'min(env(safe-area-inset-bottom, 0px), 18px)',
+      }}
       aria-label="Mobile Navigation"
     >
-      <div className="grid grid-cols-5 h-16 px-1">
+      <div className="grid grid-cols-5 px-1" style={{ height: '54px' }}>
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = activeTab === item.id;
@@ -23,16 +34,16 @@ export default function MobileBottomNav({ activeTab, setActiveTab, onOpenMenu, p
               key={item.id}
               type="button"
               onClick={() => setActiveTab(item.id)}
-              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 transition-all ${
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-lg my-1 transition-colors ${
                 isActive
                   ? 'bg-amber-400 text-stone-950 font-black shadow-sm'
                   : 'text-stone-600 active:bg-amber-100 font-semibold'
               }`}
             >
               <div className="relative">
-                <Icon className="w-5 h-5" />
+                <Icon className="w-4 h-4" />
                 {item.badge > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center">
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[15px] h-3.5 px-1 rounded-full bg-red-600 text-white text-[9px] font-black flex items-center justify-center leading-none">
                     {item.badge > 99 ? '99+' : item.badge}
                   </span>
                 )}
@@ -45,9 +56,9 @@ export default function MobileBottomNav({ activeTab, setActiveTab, onOpenMenu, p
         <button
           type="button"
           onClick={onOpenMenu}
-          className="flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 text-stone-700 active:bg-amber-100 font-semibold"
+          className="flex flex-col items-center justify-center gap-0.5 rounded-lg my-1 text-stone-700 active:bg-amber-100 font-semibold"
         >
-          <Menu className="w-5 h-5" />
+          <Menu className="w-4 h-4" />
           <span className="text-[10px] leading-none">More</span>
         </button>
       </div>

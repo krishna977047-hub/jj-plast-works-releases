@@ -8,7 +8,10 @@ import {
   collection, doc, onSnapshot, setDoc, deleteDoc, writeBatch, getDocs, getDoc,
 } from 'firebase/firestore';
 
+import { DEFAULT_FIREBASE_CONFIG, DEFAULT_SYNC_EMAIL } from '../config/firebaseDefaultConfig';
+
 export const CLOUD_CONFIG_KEY = 'jj_plast_firebase_config_v1';
+export { DEFAULT_SYNC_EMAIL };
 
 export const SYNC_COLLECTIONS = [
   'items',
@@ -84,15 +87,24 @@ function cleanConfig(cfg) {
   return out;
 }
 
+export function hasBuiltInFirebaseConfig() {
+  return isValidFirebaseConfig(DEFAULT_FIREBASE_CONFIG);
+}
+
 export function loadSavedCloudConfig() {
   try {
     const raw = localStorage.getItem(CLOUD_CONFIG_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return isValidFirebaseConfig(parsed) ? parsed : null;
-  } catch {
-    return null;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (isValidFirebaseConfig(parsed)) return parsed;
+    }
+  } catch {}
+  if (isValidFirebaseConfig(DEFAULT_FIREBASE_CONFIG)) {
+    const cleaned = cleanConfig(DEFAULT_FIREBASE_CONFIG);
+    try { localStorage.setItem(CLOUD_CONFIG_KEY, JSON.stringify(cleaned)); } catch {}
+    return cleaned;
   }
+  return null;
 }
 
 export function saveCloudConfigLocal(cfg) {
