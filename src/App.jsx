@@ -68,7 +68,7 @@ export default function App() {
   const [showWaCopyModal, setShowWaCopyModal] = useState(false);
   const [waModalInitialData, setWaModalInitialData] = useState(null);
   const [khataFocusId, setKhataFocusId] = useState('');
-  const [appInfo, setAppInfo] = useState({ version: '3.9.0', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [appInfo, setAppInfo] = useState({ version: '3.9.2', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
 
   const openWaCopyWithData = (data = null) => {
     setWaModalInitialData(data);
