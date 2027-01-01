@@ -1,3 +1,4 @@
+import QuickWhatsAppCopyModal from './components/QuickWhatsAppCopyModal';
 import React, { useEffect, useRef, useState } from 'react';
 import { Search, Plus, X, FileSpreadsheet, Lock, Unlock, Volume2, VolumeX, Menu, Cloud, CloudOff } from 'lucide-react';
 import Sidebar from './components/Sidebar';
@@ -61,7 +62,8 @@ export default function App() {
   const [confirmConfig, setConfirmConfig] = useState(null);
   const lastAlertKeyRef = useRef('');
 
-  const [appInfo, setAppInfo] = useState({ version: '3.8.1', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [showWaCopyModal, setShowWaCopyModal] = useState(false);
+  const [appInfo, setAppInfo] = useState({ version: '3.8.2', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -1385,6 +1387,22 @@ export default function App() {
           </div>
         </div>
       )}
-    </div>
+    
+      {/* Quick WhatsApp Reminder Copy Button & Modal */}
+      <button
+        type="button"
+        onClick={() => setShowWaCopyModal(true)}
+        title="WhatsApp Reminder Message Copy"
+        style={{ position: 'fixed', right: '16px', bottom: '84px', zIndex: 45 }}
+        className="px-3.5 py-2.5 rounded-full bg-amber-400 hover:bg-amber-500 text-black font-bold text-xs shadow-xl border-2 border-amber-600 flex items-center gap-1.5"
+      >
+        <span>📋</span>
+        <span>WA Msg</span>
+      </button>
+      <QuickWhatsAppCopyModal
+        open={showWaCopyModal}
+        onClose={() => setShowWaCopyModal(false)}
+      />
+</div>
   );
 }
