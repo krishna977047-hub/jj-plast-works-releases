@@ -100,7 +100,7 @@ function ErpMainApp() {
   const [showWaCopyModal, setShowWaCopyModal] = useState(false);
   const [waModalInitialData, setWaModalInitialData] = useState(null);
   const [khataFocusId, setKhataFocusId] = useState('');
-  const [appInfo, setAppInfo] = useState({ version: '4.0.0', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [appInfo, setAppInfo] = useState({ version: '4.0.1', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
 
   const openWaCopyWithData = (data = null) => {
     setWaModalInitialData(data);

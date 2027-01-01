@@ -1,6 +1,6 @@
 {
   "name": "jj-plast-works-erp",
-  "version": "3.9.4",
+  "version": "4.0.1",
   "description": "JJ Plast Works - GST-Free ERP v3.8.1 (Universal Hindi Voice Alerts for Jama/Expense/Bills/Khata/Stock + Remote Cloud Sync Add/Delete Voice)",
   "author": "JJ Plast Works <kishorkriplani@gmail.com>",
   "main": "electron/main.js",
