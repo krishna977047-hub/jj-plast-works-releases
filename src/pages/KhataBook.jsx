@@ -1,18 +1,23 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Plus, MessageCircle, Mail, Phone, MapPin, User, Tag,   Printer, UserPlus, Pencil, Trash2, CheckCircle2, X, Clock, TrendingUp,
-  ShieldCheck, ShieldAlert, FileDown, Lock,
+  ShieldCheck, ShieldAlert, FileDown, Lock, Copy, Check,
 } from 'lucide-react';
-import { formatINR, openWhatsApp, openEmail } from '../utils/format';
+import { formatINR, openWhatsApp, openEmail, copyTextSafely } from '../utils/format';
 import { computePartyMetrics } from '../utils/partyMetrics';
 
 const EMPTY_PARTY = { id: '', name: '', phone: '', whatsapp: '', email: '', state: 'Madhya Pradesh (23)', type: 'Wholesale', city: 'Jabalpur' };
 
 export default function KhataBook({
   shopProfile, customers, invoices = [], items = [], onSaveCustomer, onDeleteCustomer,
-  onRecordJama, onClearHisaab, onEditLedgerRow, onDeleteLedgerRow, onNotify, adminLocked,
+  onRecordJama, onClearHisaab, onEditLedgerRow, onDeleteLedgerRow, onNotify, adminLocked, initialSelectedId = '', onOpenWaCopy,
 }) {
-  const [selectedId, setSelectedId] = useState(customers[0]?.id || '');
+  const [selectedId, setSelectedId] = useState(initialSelectedId || customers[0]?.id || '');
+  const [copiedRem, setCopiedRem] = useState(false);
+
+  useEffect(() => {
+    if (initialSelectedId) setSelectedId(initialSelectedId);
+  }, [initialSelectedId]);
   const [rangeDays, setRangeDays] = useState(30); // 10 | 30 | 90 | 0 (All)
   const [stmtFrom, setStmtFrom] = useState('');
   const [stmtTo, setStmtTo] = useState('');
@@ -285,6 +290,33 @@ export default function KhataBook({
               </select>
             </div>
             <div className="flex gap-1.5">
+              <button
+                onClick={async () => {
+                  const ok = await copyTextSafely(buildReminderMessage());
+                  if (ok) {
+                    setCopiedRem(true);
+                    onNotify?.('Reminder copy ho gaya! WhatsApp me paste karein.', 'success');
+                    setTimeout(() => setCopiedRem(false), 2200);
+                  }
+                }}
+                className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-stone-950 text-xs font-extrabold flex items-center gap-1"
+              >
+                {copiedRem ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} {copiedRem ? 'Copied!' : 'Copy Reminder'}
+              </button>
+              {onOpenWaCopy && (
+                <button
+                  onClick={() => onOpenWaCopy({
+                    mode: 'saman',
+                    customerId: selected.id,
+                    partyName: selected.name,
+                    partyPhone: selected.whatsapp || selected.phone || '',
+                    oldBalance: totals.due,
+                  })}
+                  className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-stone-900 text-xs font-bold flex items-center gap-1"
+                >
+                  <Copy className="w-3.5 h-3.5 text-amber-700" /> Saman WA
+                </button>
+              )}
               <button onClick={() => { const res = openWhatsApp(selected.whatsapp || selected.phone, buildReminderMessage()); onNotify?.(res.message, res.ok ? 'info' : 'error'); }} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1">
                 <MessageCircle className="w-3.5 h-3.5" /> Send WhatsApp
               </button>

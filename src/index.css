@@ -3,16 +3,20 @@
 @tailwind utilities;
 
 @layer base {
-  body {
+  html, body {
     background-color: #FFFDF5;
     color: #1C1917;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: rgba(251, 191, 36, 0.25);
+  }
+  button, a, input, select, textarea {
+    touch-action: manipulation;
   }
   ::-webkit-scrollbar { width: 7px; height: 7px; }
   ::-webkit-scrollbar-track { background: #FAF3DC; }
   ::-webkit-scrollbar-thumb { background: #D9B85B; border-radius: 999px; }
   ::-webkit-scrollbar-thumb:hover { background: #CA8A04; }
 }
-
 
 /* Android / Mobile Safe Area Insets (Capacitor 8 SystemBars) */
 .safe-top {
@@ -21,6 +25,10 @@
 .safe-bottom {
   padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
 }
+
+/* Mobile-friendly scrollbar hiding for horizontal chips */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
 @page {
   margin: 6mm;
@@ -67,6 +75,11 @@
     height: auto !important;
     backdrop-filter: none !important;
   }
+  .bill-scroll-wrap {
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
   .print-sheet {
     box-shadow: none !important;
     border-radius: 0 !important;
@@ -81,5 +94,23 @@
     width: 100% !important;
     margin: 0 !important;
     font-size: 11px !important;
+  }
+  .print-thermal-80 {
+    width: 74mm !important;
+    max-width: 74mm !important;
+    margin: 0 auto !important;
+    padding: 2mm !important;
+    font-size: 11px !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  .print-thermal-58 {
+    width: 54mm !important;
+    max-width: 54mm !important;
+    margin: 0 auto !important;
+    padding: 1.5mm !important;
+    font-size: 10px !important;
+    border: none !important;
+    box-shadow: none !important;
   }
 }

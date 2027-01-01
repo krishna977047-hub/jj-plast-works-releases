@@ -2,6 +2,8 @@ import QuickWhatsAppCopyModal from './components/QuickWhatsAppCopyModal';
 import React, { useEffect, useRef, useState } from 'react';
 import { Search, Plus, X, FileSpreadsheet, Lock, Unlock, Volume2, VolumeX, Menu, Cloud, CloudOff } from 'lucide-react';
 import Sidebar from './components/Sidebar';
+import MobileBottomNav from './components/MobileBottomNav';
+import AndroidUpdateBanner from './components/AndroidUpdateBanner';
 import DesignerInvoiceModal from './components/DesignerInvoiceModal';
 import JobSlipModal from './components/JobSlipModal';
 import SalesReturnModal from './components/SalesReturnModal';
@@ -15,6 +17,7 @@ import DayBook from './pages/DayBook';
 import JobOrders from './pages/JobOrders';
 import Inventory from './pages/Inventory';
 import KhataBook from './pages/KhataBook';
+import UdharDashboard from './pages/UdharDashboard';
 import AboutJJPlast from './pages/AboutJJPlast';
 import { SuppliersExpenses, SalesReports, SettingsBackup } from './pages/SuppliersReportsSettings';
 import {
@@ -22,7 +25,7 @@ import {
   INITIAL_QUOTATIONS, INITIAL_SALES_RETURNS, INITIAL_SUPPLIERS, INITIAL_JOB_ORDERS, INITIAL_EXPENSES,
 } from './data/initialData';
 import { formatSerialId } from './utils/format';
-import { speakHindi, triggerDesktopAlert } from './utils/voice';
+import { speakHindi, triggerDesktopAlert, unlockAudioForMobile } from './utils/voice';
 import {
   SYNC_COLLECTIONS, loadSavedCloudConfig, saveCloudConfigLocal, initFirebaseClient, resetFirebaseClient,
   watchCloudAuth, cloudSignIn, cloudSignUp, cloudSignOut, subscribeToShop, makeRecordMap,
@@ -63,7 +66,14 @@ export default function App() {
   const lastAlertKeyRef = useRef('');
 
   const [showWaCopyModal, setShowWaCopyModal] = useState(false);
-  const [appInfo, setAppInfo] = useState({ version: '3.8.2', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+  const [waModalInitialData, setWaModalInitialData] = useState(null);
+  const [khataFocusId, setKhataFocusId] = useState('');
+  const [appInfo, setAppInfo] = useState({ version: '3.9.0', isPackaged: false, updaterConfigured: false, dataPath: '', autoBackupDir: '' });
+
+  const openWaCopyWithData = (data = null) => {
+    setWaModalInitialData(data);
+    setShowWaCopyModal(true);
+  };
   const [updateStatus, setUpdateStatus] = useState(null);
   const [loaded, setLoaded] = useState(false);
   const [spotlightOpen, setSpotlightOpen] = useState(false);
@@ -185,7 +195,16 @@ export default function App() {
     if (window.jjPlastAPI?.onUpdateStatus) {
       unsubscribe = window.jjPlastAPI.onUpdateStatus((payload) => setUpdateStatus(payload));
     }
-    return () => { if (unsubscribe) unsubscribe(); };
+    const handleFirstInteract = () => {
+      unlockAudioForMobile();
+    };
+    window.addEventListener('pointerdown', handleFirstInteract, { once: true, passive: true });
+    window.addEventListener('touchstart', handleFirstInteract, { once: true, passive: true });
+    return () => {
+      if (unsubscribe) unsubscribe();
+      window.removeEventListener('pointerdown', handleFirstInteract);
+      window.removeEventListener('touchstart', handleFirstInteract);
+    };
   }, []);
 
   useEffect(() => {
@@ -989,6 +1008,7 @@ export default function App() {
     daybook: 'Aaj Ka Hisaab (Day Book & Galla Closing)',
     jobs: 'Job Orders & Printing Checklist',
     inventory: 'Inventory, Stock & Rate List',
+    udhar: 'Udhar / Baki Collection Dashboard',
     khata: 'Khata Book (Trust, Profit & Payment Speed)',
     suppliers: 'Stock-In Purchase & Supplier Khata',
     reports: 'Sales & Profit Reports',
@@ -999,6 +1019,11 @@ export default function App() {
   const lowStockCount = items.filter((i) => i.stock <= i.minStock && i.minStock > 0).length;
   const activeJobsCount = jobOrders.filter((j) => j.stage !== 'Delivered').length;
   const openQuotesCount = quotations.filter((q) => q.status !== 'CONVERTED').length;
+  const pendingUdharCount = customers.filter((c) => {
+    const u = (c.ledger || []).reduce((s, l) => s + Number(l.udhaar || 0), 0);
+    const j = (c.ledger || []).reduce((s, l) => s + Number(l.jama || 0), 0);
+    return u - j > 0;
+  }).length;
 
   return (
     <div className="app-shell flex min-h-screen bg-[#FFFDF5] text-stone-900">
@@ -1009,6 +1034,7 @@ export default function App() {
         lowStockCount={lowStockCount}
         activeJobsCount={activeJobsCount}
         openQuotesCount={openQuotesCount}
+        pendingUdharCount={pendingUdharCount}
         appVersion={appInfo.version}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
@@ -1112,7 +1138,9 @@ export default function App() {
           </div>
         </header>
 
-        <div className="p-3 sm:p-6 flex-1 safe-bottom">
+        <AndroidUpdateBanner currentVersion={appInfo.version} isElectronEnv={isElectronEnv} />
+
+        <div className="p-3 sm:p-6 pb-24 lg:pb-6 flex-1 safe-bottom">
           {activeTab === 'dashboard' && (
             <Dashboard
               invoices={invoices}
@@ -1242,12 +1270,34 @@ export default function App() {
               adminLocked={adminLocked}
             />
           )}
+          {activeTab === 'udhar' && (
+            <UdharDashboard
+              shopProfile={shopProfile}
+              customers={customers}
+              invoices={invoices}
+              items={items}
+              onRecordJama={(cid, amt, mode, date, note) => {
+                setCustomers((p) => p.map((c) => c.id === cid ? {
+                  ...c,
+                  ledger: [{ id: `PMT-${Date.now().toString().slice(-4)}`, date, createdTime: nowTimeStr(), particular: `${mode} Payment Received (Jama)${note ? ` — ${note}` : ''}`, udhaar: 0, jama: amt, cashReceived: amt, mode, status: 'Received' }, ...(c.ledger || [])],
+                } : c));
+                settlePartyPendingInvoices(cid, date, false, amt);
+                notify(`Jama ₹${amt} (${mode}) save ho gaya!`, 'success');
+                sayAction(`${Math.round(Number(amt || 0))} रुपये जमा हुए`);
+              }}
+              onOpenKhataParty={(cid) => { setKhataFocusId(cid); setActiveTab('khata'); }}
+              onOpenWaCopy={openWaCopyWithData}
+              onNotify={notify}
+            />
+          )}
           {activeTab === 'khata' && (
             <KhataBook
               shopProfile={shopProfile}
               customers={customers}
               invoices={invoices}
               items={items}
+              initialSelectedId={khataFocusId}
+              onOpenWaCopy={openWaCopyWithData}
               onSaveCustomer={(cust, isEdit) => { setCustomers((p) => isEdit ? p.map((c) => c.id === cust.id ? cust : c) : [cust, ...p]); notify(isEdit ? 'Party updated!' : 'New party added!', 'success'); }}
               onDeleteCustomer={handleDeleteCustomer}
               onRecordJama={(cid, amt, mode, date, note) => {
@@ -1257,6 +1307,7 @@ export default function App() {
                 } : c));
                 settlePartyPendingInvoices(cid, date, false, amt);
                 notify(`Jama ₹${amt} (${mode}) save ho gaya!`, 'success');
+                sayAction(`${Math.round(Number(amt || 0))} रुपये जमा हुए`);
               }}
               onClearHisaab={(cid, rec, disc, mode, date) => {
                 setCustomers((p) => p.map((c) => c.id === cid ? {
@@ -1388,20 +1439,33 @@ export default function App() {
         </div>
       )}
     
+      {/* Mobile Fixed Bottom Navigation Bar */}
+      <MobileBottomNav
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        onOpenMenu={() => setMobileMenuOpen(true)}
+        pendingUdharCount={pendingUdharCount}
+      />
+
       {/* Quick WhatsApp Reminder Copy Button & Modal */}
       <button
         type="button"
-        onClick={() => setShowWaCopyModal(true)}
-        title="WhatsApp Reminder Message Copy"
-        style={{ position: 'fixed', right: '16px', bottom: '84px', zIndex: 45 }}
-        className="px-3.5 py-2.5 rounded-full bg-amber-400 hover:bg-amber-500 text-black font-bold text-xs shadow-xl border-2 border-amber-600 flex items-center gap-1.5"
+        onClick={() => openWaCopyWithData(null)}
+        title="WhatsApp Reminder Message Copy (Khata Connected)"
+        className="no-print fixed right-4 bottom-20 lg:bottom-5 z-40 px-3.5 py-2.5 rounded-full bg-amber-400 hover:bg-amber-300 text-stone-950 font-black text-xs shadow-xl border-2 border-amber-600 flex items-center gap-1.5"
       >
         <span>📋</span>
         <span>WA Msg</span>
       </button>
       <QuickWhatsAppCopyModal
         open={showWaCopyModal}
-        onClose={() => setShowWaCopyModal(false)}
+        onClose={() => { setShowWaCopyModal(false); setWaModalInitialData(null); }}
+        customers={customers}
+        items={items}
+        partyRates={partyRates}
+        shopProfile={shopProfile}
+        initialData={waModalInitialData}
+        onNotify={notify}
       />
 </div>
   );

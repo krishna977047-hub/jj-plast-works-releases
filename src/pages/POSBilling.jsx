@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { formatINR } from '../utils/format';
 import { computePartyMetrics } from '../utils/partyMetrics';
+import { buildAutocompleteCatalog, searchAutocompleteCatalog } from '../utils/itemPresets';
 
 const CATEGORIES = ['All', 'Blank PVC Cards', 'Lanyards', 'Card Holders', 'PVC Badges', 'Diary Covers', 'Raw Material', 'Services'];
 
@@ -38,6 +39,16 @@ export default function POSBilling({
 
   const [showManualModal, setShowManualModal] = useState(false);
   const [manualForm, setManualForm] = useState({ name: '', unit: 'Pcs', qty: '1', rate: '' });
+  const [showManualSuggest, setShowManualSuggest] = useState(false);
+
+  const autocompleteCatalog = useMemo(
+    () => buildAutocompleteCatalog(items, partyRates, selectedCustomerId, rateMode),
+    [items, partyRates, selectedCustomerId, rateMode]
+  );
+  const manualSuggestions = useMemo(
+    () => searchAutocompleteCatalog(autocompleteCatalog, manualForm.name, 6),
+    [autocompleteCatalog, manualForm.name]
+  );
 
   useEffect(() => {
     if (!editingDoc) return;
@@ -508,7 +519,44 @@ export default function POSBilling({
               <h3 className="text-sm font-extrabold text-stone-900 flex items-center gap-1.5"><PlusCircle className="w-4 h-4 text-amber-600" /> Add Manual Item to Bill</h3>
               <button type="button" onClick={() => setShowManualModal(false)}><X className="w-4 h-4 text-stone-500" /></button>
             </div>
-            <input autoFocus required placeholder="Item Description / Name" value={manualForm.name} onChange={(e) => setManualForm({ ...manualForm, name: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
+            <div className="relative">
+              <input
+                autoFocus
+                required
+                placeholder="Item Name (2 letter likhte hi Rate Auto-fill)"
+                value={manualForm.name}
+                onFocus={() => setShowManualSuggest(true)}
+                onBlur={() => setTimeout(() => setShowManualSuggest(false), 180)}
+                onChange={(e) => { setManualForm({ ...manualForm, name: e.target.value }); setShowManualSuggest(true); }}
+                className="w-full bg-[#FFFDF5] border border-amber-300 rounded-xl px-3 py-2 text-xs font-semibold text-stone-900 outline-none"
+              />
+              {showManualSuggest && manualSuggestions.length > 0 && (
+                <div className="absolute left-0 right-0 top-10 z-30 bg-white border-2 border-amber-400 rounded-xl shadow-xl max-h-44 overflow-y-auto">
+                  {manualSuggestions.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        setManualForm((prev) => ({
+                          ...prev,
+                          name: s.name,
+                          unit: s.unit || 'Pcs',
+                          rate: String(s.rate || ''),
+                        }));
+                        setShowManualSuggest(false);
+                      }}
+                      className="w-full text-left px-3 py-2 text-xs hover:bg-amber-50 flex items-center justify-between border-b border-amber-100 last:border-b-0"
+                    >
+                      <span className="font-bold text-stone-900 truncate pr-2">{s.name}</span>
+                      <span className="font-mono font-extrabold text-amber-800 shrink-0">
+                        ₹{s.rate}/{s.unit} {s.isPartyRate ? '★' : ''}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
             <input placeholder="Unit (Pcs / Box / Pkt)" value={manualForm.unit} onChange={(e) => setManualForm({ ...manualForm, unit: e.target.value })} className="w-full bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />
             <div className="grid grid-cols-2 gap-2">
               <input required type="number" min="1" placeholder="Quantity" value={manualForm.qty} onChange={(e) => setManualForm({ ...manualForm, qty: e.target.value })} className="bg-[#FFFDF5] border border-amber-200 rounded-xl px-3 py-2 text-xs text-stone-900" />

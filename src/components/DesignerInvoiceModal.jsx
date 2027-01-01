@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   X, Printer, MessageCircle, Mail, Phone, MapPin, QrCode, CheckCircle2,
-  Pencil, Check, FileDown, Truck, Clock, LayoutTemplate,
+  Pencil, Check, FileDown, Truck, Clock, LayoutTemplate, Copy, Smartphone,
 } from 'lucide-react';
-import { formatINR, openWhatsApp, openEmail, getDynamicUpiQrUrl, numberToIndianWords } from '../utils/format';
+import { formatINR, openWhatsApp, openEmail, getDynamicUpiQrUrl, numberToIndianWords, copyTextSafely } from '../utils/format';
 import { getInvoicePaymentDays } from '../utils/partyMetrics';
 
 function formatBillBookDate(dateStr) {
@@ -30,7 +30,8 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
   const [whatsapp, setWhatsapp] = useState('');
   const [email, setEmail] = useState('');
   const [partyAddress, setPartyAddress] = useState('');
-  const [pageSize, setPageSize] = useState('A4'); // A4 | A5
+  const [pageSize, setPageSize] = useState('A4'); // A4 | A5 | 80mm | 58mm
+  const [copiedWa, setCopiedWa] = useState(false);
   const [templateMode, setTemplateMode] = useState(shopProfile.defaultBillTemplate || 'classic'); // classic | modern
   const [savingPdf, setSavingPdf] = useState(false);
 
@@ -115,11 +116,139 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
     openEmail(effectiveEmail, `${docHeading} ${bill.id} from ${shopProfile.name}`, buildBillText().replace(/\*/g, '').replace(/_/g, ''));
   };
 
+  const isThermal = pageSize === '80mm' || pageSize === '58mm';
+
+  const getDynamicPageStyle = () => {
+    if (pageSize === '58mm') return '@page { size: 58mm auto; margin: 1.5mm; }';
+    if (pageSize === '80mm') return '@page { size: 80mm auto; margin: 2mm; }';
+    if (pageSize === 'A5') return '@page { size: A5 portrait; margin: 5mm; }';
+    return '@page { size: A4 portrait; margin: 6mm; }';
+  };
+
+  const buildPrintableHtmlDocument = () => {
+    const sheetEl = document.getElementById('jj-active-bill-sheet');
+    if (!sheetEl) return '';
+    const styles = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
+      .map((node) => node.outerHTML)
+      .join('\n');
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${shopProfile.name} - ${bill.customerName}</title>${styles}<style>${getDynamicPageStyle()} body{margin:0;background:#fff;padding:4px;} .no-print{display:none!important;}</style></head><body>${sheetEl.outerHTML}</body></html>`;
+  };
+
+  const handleSmartPrint = async () => {
+    const isNativeAndroid = Boolean(window.Capacitor?.isNativePlatform?.() && window.Capacitor?.getPlatform?.() === 'android');
+    if (!isNativeAndroid) {
+      window.print();
+      return;
+    }
+
+    const htmlDoc = buildPrintableHtmlDocument();
+    if (window.Capacitor?.Plugins?.Printer?.print && htmlDoc) {
+      try {
+        await window.Capacitor.Plugins.Printer.print({ content: htmlDoc, name: `JJ-Plast-${bill.id || 'Bill'}` });
+        return;
+      } catch {}
+    }
+
+    // Android WebView fallback: open clean print sheet or share printable file
+    try {
+      const printWin = window.open('', '_blank');
+      if (printWin && htmlDoc) {
+        printWin.document.open();
+        printWin.document.write(htmlDoc);
+        printWin.document.close();
+        setTimeout(() => {
+          try { printWin.focus(); printWin.print(); } catch {}
+        }, 350);
+        return;
+      }
+    } catch {}
+
+    await handleMobileShareBill();
+  };
+
+  const handleMobileShareBill = async () => {
+    const safeName = `${String(bill.id || 'Bill').replace(/\//g, '-')}_${String(bill.customerName || 'Party').replace(/\s+/g, '_')}`;
+    const htmlDoc = buildPrintableHtmlDocument();
+    const textSummary = buildCleanCopyText();
+
+    // Try Web Share API with HTML bill file (Android native share sheet -> Chrome/Print/WhatsApp)
+    if (typeof navigator !== 'undefined' && navigator.share) {
+      try {
+        if (htmlDoc && typeof File !== 'undefined') {
+          const billFile = new File([htmlDoc], `${safeName}.html`, { type: 'text/html' });
+          if (navigator.canShare && navigator.canShare({ files: [billFile] })) {
+            await navigator.share({
+              title: `${shopProfile.name} — ${bill.customerName}`,
+              text: textSummary,
+              files: [billFile],
+            });
+            onNotify?.('Bill file share ho gayi! Chrome me kholkar Print / Save PDF kar sakte hain.', 'success');
+            return;
+          }
+        }
+        await navigator.share({
+          title: `${shopProfile.name} — ${bill.customerName}`,
+          text: textSummary,
+        });
+        onNotify?.('Bill summary share ho gaya!', 'success');
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+
+    // Direct download printable HTML fallback
+    if (htmlDoc) {
+      const blob = new Blob([htmlDoc], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeName}.html`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      onNotify?.('Printable bill file download ho gayi! Browser me kholkar Print / PDF karein.', 'success');
+    } else {
+      window.print();
+    }
+  };
+
+  const buildCleanCopyText = () => {
+    const lines = (bill.items || [])
+      .map((i, idx) => `${idx + 1}. ${i.name} (${i.qty} ${i.unit || 'pcs'}) — ${formatINR(i.total)}`)
+      .join('\n');
+    const dateDisp = String(bill.date || '').split('-').reverse().join('-');
+    return [
+      `*🧾 ORDER SUMMARY — ${(shopProfile.name || 'JJ PLAST WORKS').toUpperCase()}*`,
+      `Namaste *${bill.customerName}* ji,`,
+      `Date: ${dateDisp}`,
+      '',
+      '*Items:*',
+      lines,
+      '',
+      `• Aaj ka Total: *${formatINR(netTotal)}*`,
+      !isQuote && paidAmount > 0 ? `• Aaj Jama: ${formatINR(paidAmount)}` : '',
+      !isQuote && balanceDue > 0 ? `• *Baki Balance: ${formatINR(balanceDue)}*` : '',
+      shopProfile.upiId && balanceDue > 0 ? `• UPI ID: *${shopProfile.upiId}*` : '',
+      '',
+      'Please details check kar lein. Dhanyawad! 🙏',
+    ].filter(Boolean).join('\n');
+  };
+
+  const handleCopyBillWa = async () => {
+    const ok = await copyTextSafely(buildCleanCopyText());
+    if (ok) {
+      setCopiedWa(true);
+      onNotify?.('Clean WhatsApp summary copy ho gaya! WhatsApp me paste karein.', 'success');
+      setTimeout(() => setCopiedWa(false), 2400);
+    }
+  };
+
   const handleSavePDF = async () => {
     if (window.jjPlastAPI?.saveInvoicePDF) {
       setSavingPdf(true);
       const safeId = String(bill.id || 'Bill').replace(/\//g, '-');
-      const res = await window.jjPlastAPI.saveInvoicePDF(`${safeId}_${bill.customerName.replace(/\s+/g, '_')}.pdf`, pageSize);
+      const pdfSize = isThermal ? 'A5' : pageSize;
+      const res = await window.jjPlastAPI.saveInvoicePDF(`${safeId}_${bill.customerName.replace(/\s+/g, '_')}.pdf`, pdfSize);
       setSavingPdf(false);
       if (res?.ok) {
         onNotify?.(`${pageSize} PDF save ho gaya!\n${res.path}`, 'success');
@@ -127,7 +256,7 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
         onNotify?.(res?.error || 'PDF save nahi ho paya.', 'error');
       }
     } else {
-      window.print();
+      await handleMobileShareBill();
     }
   };
 
@@ -146,8 +275,17 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
   const fillerCount = Math.max(0, minEmptyRows - itemRows.length);
 
   return (
-    <div className="print-modal-wrapper fixed inset-0 bg-stone-950/60 backdrop-blur-sm z-50 flex items-start justify-center p-4 overflow-y-auto">
-      <div className={`print-sheet w-full ${pageSize === 'A5' ? 'max-w-xl print-a5' : 'max-w-3xl'} my-auto`}>
+    <div className="print-modal-wrapper fixed inset-0 bg-stone-950/60 backdrop-blur-sm z-50 flex items-start justify-center p-2 sm:p-4 overflow-y-auto">
+      <style>{getDynamicPageStyle()}</style>
+      <div className={`print-sheet w-full ${
+        pageSize === '58mm'
+          ? 'max-w-[260px] print-thermal-58'
+          : pageSize === '80mm'
+            ? 'max-w-[340px] print-thermal-80'
+            : pageSize === 'A5'
+              ? 'max-w-xl print-a5'
+              : 'max-w-3xl'
+      } my-auto`}>
         {/* Top Action Bar (Hidden on Print / PDF) */}
         <div className="no-print mb-3 bg-white border border-amber-300 rounded-2xl p-3 space-y-2.5 shadow-lg">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -168,7 +306,7 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
                 </button>
               </div>
               <div className="flex bg-[#FAF3DC] border border-amber-200 rounded-lg p-0.5">
-                {['A4', 'A5'].map((sz) => (
+                {['A4', 'A5', '80mm', '58mm'].map((sz) => (
                   <button key={sz} onClick={() => setPageSize(sz)} className={`px-2 py-1 rounded text-[10px] font-extrabold ${pageSize === sz ? 'bg-amber-400 text-stone-950' : 'text-stone-600'}`}>{sz}</button>
                 ))}
               </div>
@@ -177,16 +315,20 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
               <button onClick={() => setEditingContact((v) => !v)} className="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 hover:bg-amber-100 text-stone-800 font-bold text-xs flex items-center gap-1">
                 <Pencil className="w-3.5 h-3.5" /> Contact
               </button>
-              <button onClick={handleSavePDF} disabled={savingPdf} className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs flex items-center gap-1.5">
-                <FileDown className="w-3.5 h-3.5" /> {savingPdf ? 'Saving...' : `Save ${pageSize} PDF`}
+              <button onClick={handleCopyBillWa} className="px-2.5 py-1.5 rounded-xl bg-amber-100 border border-amber-400 hover:bg-amber-200 text-stone-950 font-extrabold text-xs flex items-center gap-1">
+                {copiedWa ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />} {copiedWa ? 'Copied!' : 'Copy WA'}
               </button>
-              <button onClick={handleWhatsApp} className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs flex items-center gap-1.5">
-                <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+              <button onClick={handleSavePDF} disabled={savingPdf} className="px-2.5 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs flex items-center gap-1">
+                {window.jjPlastAPI?.saveInvoicePDF ? <FileDown className="w-3.5 h-3.5" /> : <Smartphone className="w-3.5 h-3.5" />}
+                {savingPdf ? 'Saving...' : (window.jjPlastAPI?.saveInvoicePDF ? `${pageSize} PDF` : 'Share / Save')}
               </button>
-              <button onClick={handleEmail} className="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5">
+              <button onClick={handleWhatsApp} className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs flex items-center gap-1">
+                <MessageCircle className="w-3.5 h-3.5" /> WA
+              </button>
+              <button onClick={handleEmail} className="hidden sm:flex px-2.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs items-center gap-1">
                 <Mail className="w-3.5 h-3.5" /> Email
               </button>
-              <button onClick={() => window.print()} className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-extrabold text-xs flex items-center gap-1.5">
+              <button onClick={handleSmartPrint} className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-stone-950 font-black text-xs flex items-center gap-1">
                 <Printer className="w-3.5 h-3.5" /> Print
               </button>
               <button onClick={onClose} className="p-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700" title="Close">
@@ -222,6 +364,99 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
         {/* ============================================================ */}
         {/* TEMPLATE 1: CLASSIC JJ PLAST WORKS BILL BOOK (GST-FREE PRO)  */}
         {/* ============================================================ */}
+        {isThermal ? (
+          <div
+            id="jj-active-bill-sheet"
+            className={`print-sheet bg-white text-black rounded-xl shadow-2xl border border-stone-300 font-mono leading-snug mx-auto ${
+              pageSize === '58mm' ? 'p-2.5 text-[10px] print-thermal-58' : 'p-3.5 text-[11px] print-thermal-80'
+            }`}
+          >
+            <div className="text-center border-b border-dashed border-black pb-2 space-y-0.5">
+              <h1 className="text-sm font-black uppercase tracking-wide">{shopProfile.name}</h1>
+              {shopProfile.tagline && <p className="text-[9px] leading-tight">{shopProfile.tagline}</p>}
+              <p className="text-[9px] leading-tight">{shopProfile.address}</p>
+              <p className="text-[10px] font-bold">Ph: {shopProfile.whatsapp || shopProfile.phone}</p>
+              {udyamNo && <p className="text-[9px]">Udyam: {udyamNo}</p>}
+              <p className="text-[10px] font-black uppercase tracking-widest pt-1">-- {docHeading} --</p>
+            </div>
+
+            <div className="py-1.5 border-b border-dashed border-black space-y-0.5 text-[10px]">
+              <div className="flex justify-between">
+                <span>No: <strong>{bill.id}</strong></span>
+                <span>{formatBillBookDate(bill.date)}</span>
+              </div>
+              <p className="font-bold truncate">Party: {bill.customerName}</p>
+              {effectivePhone && <p>Mob: {effectivePhone}</p>}
+            </div>
+
+            <table className="w-full my-1.5 border-collapse text-[10px]">
+              <thead>
+                <tr className="border-b border-dashed border-black">
+                  <th className="text-left py-1">Item</th>
+                  <th className="text-right py-1 px-1">Qty</th>
+                  <th className="text-right py-1">Amt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {itemRows.map((it, idx) => (
+                  <tr key={idx} className="border-b border-dotted border-stone-300 align-top">
+                    <td className="py-1 pr-1 break-words">
+                      <div className="font-bold">{it.name}</div>
+                      <div className="text-[9px] text-stone-600">@{formatINR(it.rate)}/{it.unit || 'pcs'}</div>
+                    </td>
+                    <td className="py-1 px-1 text-right whitespace-nowrap">{it.qty}</td>
+                    <td className="py-1 text-right font-bold whitespace-nowrap">{fmtPlain(it.total)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="border-t border-dashed border-black pt-1.5 space-y-0.5 text-[10.5px]">
+              <div className="flex justify-between">
+                <span>Subtotal:</span>
+                <span>{formatINR(subtotal)}</span>
+              </div>
+              {discount > 0 && (
+                <div className="flex justify-between">
+                  <span>Discount:</span>
+                  <span>-{formatINR(discount)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-xs font-black border-t border-black pt-1 mt-1">
+                <span>TOTAL:</span>
+                <span>{formatINR(netTotal)}</span>
+              </div>
+              {!isQuote && paidAmount > 0 && balanceDue > 0 && (
+                <>
+                  <div className="flex justify-between">
+                    <span>Paid ({bill.paidMode || bill.paymentMode}):</span>
+                    <span>{formatINR(paidAmount)}</span>
+                  </div>
+                  <div className="flex justify-between font-black">
+                    <span>Balance Due:</span>
+                    <span>{formatINR(balanceDue)}</span>
+                  </div>
+                </>
+              )}
+              <div className="flex justify-between text-[9.5px] pt-0.5">
+                <span>Mode: {bill.paymentMode}</span>
+                <span>Status: {bill.status}</span>
+              </div>
+            </div>
+
+            {shopProfile.upiId && (
+              <div className="mt-2 pt-1.5 border-t border-dashed border-black text-center text-[9.5px]">
+                <p className="font-bold">UPI: {shopProfile.upiId}</p>
+              </div>
+            )}
+            <div className="mt-2 pt-1.5 border-t border-dashed border-black text-center text-[9px] space-y-0.5">
+              <p className="font-bold">Thank You! Visit Again</p>
+              <p>{shopProfile.name}</p>
+            </div>
+          </div>
+        ) : (
+        <div className="bill-scroll-wrap overflow-x-auto pb-1">
+        <div id="jj-active-bill-sheet" className={pageSize === 'A5' ? 'min-w-[520px]' : 'min-w-[660px]'}>
         {templateMode === 'classic' ? (
           <div className="print-sheet bg-white text-[#1E2447] rounded-xl overflow-hidden shadow-2xl p-3 sm:p-4">
             <div className="border-[2px] border-[#1E2447] rounded-[2px] flex flex-col bg-white">
@@ -617,6 +852,9 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
               </div>
             </div>
           </div>
+        )}
+        </div>
+        </div>
         )}
       </div>
     </div>

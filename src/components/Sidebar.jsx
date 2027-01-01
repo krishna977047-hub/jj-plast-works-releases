@@ -12,6 +12,7 @@ const MENU = [
   { id: 'daybook', label: 'Aaj Ka Hisaab', icon: Wallet },
   { id: 'jobs', label: 'Job Orders', icon: Briefcase, shortcut: 'F2' },
   { id: 'inventory', label: 'Inventory & Stock', icon: Package },
+  { id: 'udhar', label: 'Udhar / Baki Recovery', icon: Wallet, badge: 'NEW' },
   { id: 'khata', label: 'Khata Book (Udhaar)', icon: BookOpen },
   { id: 'suppliers', label: 'Purchase & Suppliers', icon: Truck },
   { id: 'reports', label: 'Sales & Profit Reports', icon: FileBarChart2 },
@@ -19,7 +20,7 @@ const MENU = [
   { id: 'about', label: 'About JJ Plast', icon: Info },
 ];
 
-export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStockCount, activeJobsCount, openQuotesCount, appVersion, mobileOpen = false, onCloseMobile }) {
+export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStockCount, activeJobsCount, openQuotesCount, pendingUdharCount = 0, appVersion, mobileOpen = false, onCloseMobile }) {
   return (
     <>
       {mobileOpen && (
@@ -106,6 +107,11 @@ export default function Sidebar({ shopProfile, activeTab, setActiveTab, lowStock
                   {item.id === 'inventory' && lowStockCount > 0 && (
                     <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${isActive ? 'bg-stone-950/15 text-stone-950' : 'bg-red-600/15 text-red-700'}`}>
                       {lowStockCount}
+                    </span>
+                  )}
+                  {item.id === 'udhar' && pendingUdharCount > 0 && (
+                    <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${isActive ? 'bg-stone-950/15 text-stone-950' : 'bg-red-600/15 text-red-700'}`}>
+                      {pendingUdharCount}
                     </span>
                   )}
                   {item.id === 'jobs' && activeJobsCount > 0 && (
