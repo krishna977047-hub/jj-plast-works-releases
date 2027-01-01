@@ -735,12 +735,17 @@ export function SettingsBackup({
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#2B3058]">Bill Book Header &amp; Bank Details</span>
             <select
-              value={profile.defaultBillTemplate || 'classic'}
-              onChange={(e) => setProfile({ ...profile, defaultBillTemplate: e.target.value })}
+              value={profile.defaultBillTemplate || 'executive'}
+              onChange={(e) => {
+                const v = e.target.value;
+                setProfile({ ...profile, defaultBillTemplate: v });
+                try { localStorage.setItem('jj_bill_template_pref_v2', v); } catch {}
+              }}
               className="bg-white border border-amber-300 rounded-lg px-2 py-0.5 text-[10px] font-extrabold text-stone-900"
             >
-              <option value="classic">Default: JJ Bill Book</option>
-              <option value="modern">Default: Modern Bill</option>
+              <option value="executive">Default: Royal Gold (Luxury)</option>
+              <option value="modern">Default: Swiss Studio (Minimal)</option>
+              <option value="classic">Default: Royal Classic (Framed)</option>
             </select>
           </div>
           <label className="flex items-center gap-2 text-[11px] font-bold text-stone-700 cursor-pointer pt-0.5">

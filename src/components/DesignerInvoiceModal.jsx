@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   X, Printer, MessageCircle, Mail, Phone, MapPin, QrCode, CheckCircle2,
-  Pencil, Check, FileDown, Truck, Clock, LayoutTemplate, Copy, Smartphone, ArrowUpRight,
+  Pencil, Check, FileDown, Truck, Clock, LayoutTemplate, Copy, Smartphone, ArrowUpRight, Landmark, Sparkles,
 } from 'lucide-react';
 import { formatINR, openWhatsApp, openEmail, getDynamicUpiQrUrl, numberToIndianWords, copyTextSafely } from '../utils/format';
 import { getInvoicePaymentDays } from '../utils/partyMetrics';
@@ -15,11 +15,19 @@ function formatBillBookDate(dateStr) {
   return dateStr;
 }
 
-function JJClassicMark({ className = 'w-14 h-11', opacity = 1 }) {
+const BILL_TEMPLATE_PREF_KEY = 'jj_bill_template_pref_v2';
+
+function JJRoyalCrest({ className = 'w-12 h-12', variant = 'dark', opacity = 1 }) {
+  const isDark = variant === 'dark';
+  const strokeMain = isDark ? '#E8C252' : '#121B3A';
+  const strokeInner = isDark ? '#F5D87E' : '#C8962E';
+  const bgFill = isDark ? '#141B2D' : '#FBF8F0';
+  const textFill = isDark ? '#F6D776' : '#121B3A';
   return (
-    <svg viewBox="0 0 110 80" className={className} style={{ opacity }} fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="4" y="4" width="102" height="72" rx="16" stroke="#1E2447" strokeWidth="5" fill="#F4F6FC" />
-      <text x="55" y="55" textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="900" fontSize="46" fill="#1E2447" letterSpacing="-2">JJ</text>
+    <svg viewBox="0 0 88 88" className={className} style={{ opacity }} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="4" y="4" width="80" height="80" rx="18" fill={bgFill} stroke={strokeMain} strokeWidth="3.5" />
+      <rect x="10" y="10" width="68" height="68" rx="13" stroke={strokeInner} strokeWidth="1.2" strokeDasharray="3 2" opacity="0.75" />
+      <text x="44" y="56" textAnchor="middle" fontFamily="Georgia, 'Times New Roman', serif" fontWeight="900" fontSize="36" fill={textFill} letterSpacing="1">JJ</text>
     </svg>
   );
 }
@@ -33,8 +41,24 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
   const [pageSize, setPageSize] = useState('A4'); // A4 | A5 | 80mm | 58mm
   const [copiedWa, setCopiedWa] = useState(false);
   const [sharingOnline, setSharingOnline] = useState(false);
-  const [templateMode, setTemplateMode] = useState(shopProfile.defaultBillTemplate || 'classic'); // classic | modern
+  const resolveInitialTemplate = () => {
+    try {
+      const saved = localStorage.getItem(BILL_TEMPLATE_PREF_KEY);
+      if (saved === 'executive' || saved === 'modern' || saved === 'classic') return saved;
+    } catch {}
+    if (shopProfile.defaultBillTemplate === 'executive' || shopProfile.defaultBillTemplate === 'modern') {
+      return shopProfile.defaultBillTemplate;
+    }
+    return 'executive';
+  };
+
+  const [templateMode, setTemplateMode] = useState(resolveInitialTemplate); // executive | modern | classic
   const [savingPdf, setSavingPdf] = useState(false);
+
+  const selectTemplate = (mode) => {
+    setTemplateMode(mode);
+    try { localStorage.setItem(BILL_TEMPLATE_PREF_KEY, mode); } catch {}
+  };
 
   useEffect(() => {
     if (bill) {
@@ -42,7 +66,7 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
       setWhatsapp(bill.customerWhatsapp || bill.customerPhone || '');
       setEmail(bill.customerEmail || '');
       setPartyAddress(bill.customerAddress || '');
-      setTemplateMode(shopProfile.defaultBillTemplate || 'classic');
+      setTemplateMode(resolveInitialTemplate());
       setEditingContact(false);
     }
   }, [bill, shopProfile.defaultBillTemplate]);
@@ -272,7 +296,7 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
 
   // Pad empty lines inside Classic table so short bills look like a crisp printed bill pad
   const itemRows = bill.items || [];
-  const minEmptyRows = pageSize === 'A5' ? 6 : 11;
+  const minEmptyRows = pageSize === 'A5' ? 4 : 6;
   const fillerCount = Math.max(0, minEmptyRows - itemRows.length);
 
   return (
@@ -292,18 +316,30 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2 text-amber-800 text-xs font-extrabold">
               <LayoutTemplate className="w-4 h-4" />
-              <div className="flex bg-[#FAF3DC] border border-amber-200 rounded-lg p-0.5">
+              <div className="flex bg-[#FAF3DC] border border-amber-300 rounded-lg p-0.5 gap-0.5">
                 <button
-                  onClick={() => setTemplateMode('classic')}
-                  className={`px-2.5 py-1 rounded text-[10px] font-extrabold ${templateMode === 'classic' ? 'bg-[#1E2447] text-white' : 'text-stone-700'}`}
+                  onClick={() => selectTemplate('executive')}
+                  className={`px-2.5 py-1 rounded-md text-[10px] font-extrabold flex items-center gap-1 transition ${
+                    templateMode === 'executive' ? 'bg-[#0B1120] text-[#F5D061] shadow-sm' : 'text-stone-700 hover:bg-amber-100'
+                  }`}
                 >
-                  JJ Bill Book
+                  <Sparkles className="w-3 h-3" /> Royal Gold
                 </button>
                 <button
-                  onClick={() => setTemplateMode('modern')}
-                  className={`px-2.5 py-1 rounded text-[10px] font-extrabold ${templateMode === 'modern' ? 'bg-amber-400 text-stone-950' : 'text-stone-700'}`}
+                  onClick={() => selectTemplate('modern')}
+                  className={`px-2.5 py-1 rounded-md text-[10px] font-extrabold transition ${
+                    templateMode === 'modern' ? 'bg-stone-900 text-white shadow-sm' : 'text-stone-700 hover:bg-amber-100'
+                  }`}
                 >
-                  Modern Bill
+                  Swiss Studio
+                </button>
+                <button
+                  onClick={() => selectTemplate('classic')}
+                  className={`px-2.5 py-1 rounded-md text-[10px] font-extrabold transition ${
+                    templateMode === 'classic' ? 'bg-[#121B3A] text-[#F5D061] shadow-sm' : 'text-stone-700 hover:bg-amber-100'
+                  }`}
+                >
+                  Royal Classic
                 </button>
               </div>
               <div className="flex bg-[#FAF3DC] border border-amber-200 rounded-lg p-0.5">
@@ -470,398 +506,705 @@ export default function DesignerInvoiceModal({ bill, shopProfile, onClose, onUpd
           </div>
         ) : (
         <div className="bill-scroll-wrap overflow-x-auto pb-1">
-        <div id="jj-active-bill-sheet" className={pageSize === 'A5' ? 'min-w-[520px]' : 'min-w-[660px]'}>
-        {templateMode === 'classic' ? (
-          <div className="print-sheet bg-white text-[#1E2447] rounded-xl overflow-hidden shadow-2xl p-3 sm:p-4">
-            <div className="border-[2px] border-[#1E2447] rounded-[2px] flex flex-col bg-white">
-              {/* Top 3-column bar: Udyam Regn No. | INVOICE Heading | Phone */}
-              <div className="grid grid-cols-3 items-center px-4 pt-3 pb-1 gap-2">
-                <div className="text-[10.5px] sm:text-[11px] font-extrabold text-[#1E2447] leading-tight">
-                  {udyamNo ? (
-                    <span>Udyam Regn No.: <span className="font-mono">{udyamNo}</span></span>
-                  ) : null}
-                </div>
-                <div className="text-center">
-                  <span className="inline-block text-xs sm:text-sm font-black tracking-[0.18em] uppercase border-b-2 border-[#1E2447] pb-0.5 text-[#1E2447]">
-                    {docHeading}
-                  </span>
-                </div>
-                <div className="flex justify-end items-center gap-1.5 text-[11px] sm:text-xs font-black text-[#1E2447]">
-                  <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-[#1E2447] text-white shrink-0">
-                    <Phone className="w-2.5 h-2.5" />
-                  </span>
-                  <span className="tracking-wide">{shopProfile.whatsapp || shopProfile.phone}</span>
-                </div>
-              </div>
+        <div id="jj-active-bill-sheet" className={pageSize === 'A5' ? 'min-w-[520px]' : 'min-w-[680px]'}>
+        {templateMode === 'executive' ? (
+          /* ================================================================== */
+          /* TEMPLATE 1: ROYAL OBSIDIAN & METALLIC GOLD (EXECUTIVE LUXURY)      */
+          /* ================================================================== */
+          <div className="print-sheet bg-white text-stone-900 rounded-2xl overflow-hidden shadow-2xl border border-[#D4AF37]/60">
+            {/* Top Metallic Gold Ribbon */}
+            <div className="h-1.5 bg-gradient-to-r from-[#9E7512] via-[#F6D776] to-[#B8860B]" />
 
-              {/* Logo + Brand Name */}
-              <div className="flex items-center justify-center gap-3.5 px-5 pt-2 pb-1.5">
-                {shopProfile.billLogoImage ? (
-                  <img src={shopProfile.billLogoImage} alt="JJ Logo" className="h-14 sm:h-16 w-auto object-contain shrink-0" />
-                ) : (
-                  <JJClassicMark className="w-14 h-11 shrink-0" />
-                )}
-                <div className="text-center">
-                  <h1 className="text-3xl sm:text-[40px] font-black tracking-wide text-[#1E2447] leading-none uppercase">
-                    {shopProfile.name}
-                  </h1>
-                  <p className="text-[11px] sm:text-xs font-bold text-[#3B4268] tracking-wide mt-1">
-                    {shopProfile.tagline}
-                  </p>
-                </div>
-              </div>
+            {/* Deep Obsidian Luxury Header */}
+            <div className="relative bg-[#0B1120] text-white px-6 py-5 sm:px-7 sm:py-6 overflow-hidden">
+              <svg className="pointer-events-none absolute right-0 top-0 h-full w-64 opacity-[0.07]" viewBox="0 0 260 160" fill="none">
+                <path d="M40 0L200 160M95 0L255 160M150 0L260 110M205 0L260 55" stroke="#F6D776" strokeWidth="1.5" />
+                <circle cx="220" cy="30" r="70" stroke="#F6D776" strokeWidth="1" />
+              </svg>
 
-              {/* Single-Line Navy Pill Address Bar */}
-              <div className="px-4 pt-1 pb-2.5 flex justify-center border-b border-[#1E2447]/25">
-                <div className="bg-[#1E2447] text-white text-[10px] sm:text-[11px] font-bold px-5 py-1.5 rounded-full text-center tracking-wide max-w-full">
-                  {shopProfile.address}
-                </div>
-              </div>
-
-              {/* Bill No. (Red) & Date Box */}
-              <div className="flex items-center justify-between px-4 pt-3 pb-2.5 gap-3">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-xs sm:text-sm font-black text-[#1E2447] uppercase">Bill No.:</span>
-                  <span className="text-base sm:text-lg font-black text-red-600 font-mono tracking-wide">{bill.id}</span>
-                </div>
-                <div className="inline-flex items-stretch border-[1.5px] border-[#1E2447] rounded-md overflow-hidden text-xs">
-                  <span className="bg-[#1E2447] text-white font-extrabold px-3 py-1 flex items-center uppercase tracking-wider">Date</span>
-                  <span className="bg-white text-stone-900 font-bold px-3.5 py-1 font-mono tracking-wider">
-                    {formatBillBookDate(bill.date)}
-                  </span>
-                </div>
-              </div>
-
-              {/* M/s. Party Lines */}
-              <div className="px-4 pb-3 space-y-2 text-xs sm:text-[13px]">
-                <div className="flex items-end gap-2">
-                  <span className="font-extrabold text-[#1E2447] shrink-0">M/s.</span>
-                  <div className="flex-1 border-b border-[#1E2447]/70 pb-0.5 font-extrabold text-stone-950 uppercase tracking-wide">
-                    {bill.customerName}
-                  </div>
-                </div>
-                <div className="flex items-end gap-2">
-                  <span className="font-bold text-[#1E2447]/80 shrink-0 text-[11px]">{msLine2 ? 'Details:' : '\u00A0'}</span>
-                  <div className="flex-1 border-b border-[#1E2447]/50 pb-0.5 min-h-[18px] text-[11.5px] font-semibold text-stone-700 tracking-wide">
-                    {msLine2 || '\u00A0'}
-                  </div>
-                </div>
-              </div>
-
-              {/* Crisp HTML Table with Watermark */}
-              <div className="relative border-t-[2px] border-b-[2px] border-[#1E2447]">
-                {showWatermark && (
-                  <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden pt-8">
-                    {shopProfile.billLogoImage ? (
-                      <img src={shopProfile.billLogoImage} alt="" className="w-48 h-48 object-contain opacity-[0.06]" />
-                    ) : (
-                      <JJClassicMark className="w-52 h-40" opacity={0.055} />
-                    )}
-                  </div>
-                )}
-
-                <table className="w-full border-collapse table-fixed relative z-10">
-                  <colgroup>
-                    <col style={{ width: '9%' }} />
-                    <col style={{ width: '11%' }} />
-                    <col style={{ width: '48%' }} />
-                    <col style={{ width: '15%' }} />
-                    <col style={{ width: '17%' }} />
-                  </colgroup>
-                  <thead>
-                    <tr className="bg-[#1E2447] text-white text-[10.5px] sm:text-[11px] font-extrabold uppercase tracking-wider">
-                      <th className="py-2 px-1 text-center border-r border-white/25">S.No</th>
-                      <th className="py-2 px-1.5 text-center border-r border-white/25">Qty</th>
-                      <th className="py-2 px-3 text-left border-r border-white/25">Particulars</th>
-                      <th className="py-2 px-2 text-right border-r border-white/25">Rate (₹)</th>
-                      <th className="py-2 px-2.5 text-right">Amount (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {itemRows.map((item, idx) => (
-                      <tr key={idx} className="text-xs sm:text-[12.5px] text-stone-900 font-semibold border-b border-[#1E2447]/15">
-                        <td className="py-2 px-1 text-center text-stone-500 border-r-[1.5px] border-[#1E2447]">{idx + 1}</td>
-                        <td className="py-2 px-1.5 text-center font-bold border-r-[1.5px] border-[#1E2447]">
-                          {item.qty}
-                        </td>
-                        <td className="py-2 px-3 text-left font-bold text-stone-950 border-r-[1.5px] border-[#1E2447] break-words">
-                          {item.name}
-                          {item.unit && item.unit !== 'Pcs' && (
-                            <span className="text-[10px] font-normal text-stone-500 ml-1">({item.unit})</span>
-                          )}
-                        </td>
-                        <td className="py-2 px-2 text-right font-mono border-r-[1.5px] border-[#1E2447]">{fmtPlain(item.rate)}</td>
-                        <td className="py-2 px-2.5 text-right font-mono font-bold text-stone-950">{fmtPlain(item.total)}</td>
-                      </tr>
-                    ))}
-
-                    {/* Crisp blank ledger rows for clean bill pad height */}
-                    {Array.from({ length: fillerCount }).map((_, idx) => (
-                      <tr key={`empty-${idx}`} className="h-[26px]">
-                        <td className="border-r-[1.5px] border-[#1E2447]">&nbsp;</td>
-                        <td className="border-r-[1.5px] border-[#1E2447]">&nbsp;</td>
-                        <td className="border-r-[1.5px] border-[#1E2447]">&nbsp;</td>
-                        <td className="border-r-[1.5px] border-[#1E2447]">&nbsp;</td>
-                        <td>&nbsp;</td>
-                      </tr>
-                    ))}
-
-                    {/* Subtotal / Discount rows (only shown when discount > 0) */}
-                    {discount > 0 && (
-                      <>
-                        <tr className="border-t border-[#1E2447]/40 text-xs font-bold bg-[#F8F9FD]">
-                          <td colSpan={3} className="py-1.5 px-3 border-r-[1.5px] border-[#1E2447]" />
-                          <td className="py-1.5 px-2 text-right text-[#1E2447] border-r-[1.5px] border-[#1E2447]">Subtotal</td>
-                          <td className="py-1.5 px-2.5 text-right font-mono">{fmtPlain(subtotal)}</td>
-                        </tr>
-                        <tr className="border-t border-[#1E2447]/25 text-xs font-bold bg-[#F8F9FD] text-red-700">
-                          <td colSpan={3} className="py-1.5 px-3 border-r-[1.5px] border-[#1E2447]" />
-                          <td className="py-1.5 px-2 text-right border-r-[1.5px] border-[#1E2447]">Discount</td>
-                          <td className="py-1.5 px-2.5 text-right font-mono">-{fmtPlain(discount)}</td>
-                        </tr>
-                      </>
-                    )}
-
-                    {/* Final TOTAL Row */}
-                    <tr className="border-t-[2px] border-[#1E2447] bg-[#F4F6FC]">
-                      <td colSpan={3} className="py-2 px-3 border-r-[1.5px] border-[#1E2447] text-[11px] font-bold text-[#1E2447]">
-                        {!isQuote && (
-                          paidAmount > 0 && balanceDue > 0
-                            ? <span>Paid: <strong className="text-emerald-700">{formatINR(paidAmount)}</strong> &nbsp;•&nbsp; Balance Due: <strong className="text-red-600">{formatINR(balanceDue)}</strong></span>
-                            : <span>Mode: <strong>{bill.paymentMode}</strong> &nbsp;•&nbsp; Status: <strong className={bill.status === 'PAID' ? 'text-emerald-700' : 'text-amber-800'}>{bill.status}</strong></span>
-                        )}
-                      </td>
-                      <td className="py-2 px-2 text-center text-xs sm:text-sm font-black uppercase tracking-wider text-[#1E2447] border-r-[1.5px] border-[#1E2447]">
-                        Total ₹
-                      </td>
-                      <td className="py-2 px-2.5 text-right text-sm sm:text-base font-black text-stone-950 font-mono">
-                        {fmtPlain(netTotal)}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Footer: Left QR | Right Amount in Words + Bank Details + Signature */}
-              <div className="grid grid-cols-12 items-stretch">
-                {/* Left QR Column */}
-                <div className="col-span-4 sm:col-span-3 border-r-[1.5px] border-[#1E2447] p-3 flex flex-col items-center justify-center text-center bg-white">
-                  {qrSrc ? (
-                    <img src={qrSrc} alt="Scan QR" className="w-24 h-24 sm:w-28 sm:h-28 object-contain border border-[#1E2447]/20 rounded-md p-0.5 bg-white" />
+              <div className="relative z-10 flex items-start justify-between gap-5">
+                <div className="flex items-start gap-4 min-w-0">
+                  {shopProfile.billLogoImage ? (
+                    <div className="w-16 h-16 rounded-2xl bg-white p-1.5 border-2 border-[#D4AF37] shadow-lg flex items-center justify-center shrink-0">
+                      <img src={shopProfile.billLogoImage} alt="Logo" className="w-full h-full object-contain" />
+                    </div>
                   ) : (
-                    <div className="w-24 h-24 bg-slate-100 flex items-center justify-center text-[#1E2447] rounded-md">
-                      <QrCode className="w-12 h-12" />
-                    </div>
+                    <JJRoyalCrest className="w-16 h-16 shrink-0" variant="dark" />
                   )}
-                  <p className="text-[9.5px] font-black text-[#1E2447] mt-1.5 leading-tight uppercase tracking-wide">
-                    Scan To Pay (UPI)
-                  </p>
-                  {shopProfile.upiId && (
-                    <p className="text-[8.5px] font-mono font-bold text-stone-600 mt-0.5 break-all">{shopProfile.upiId}</p>
-                  )}
-                </div>
 
-                {/* Right Words + Bank + Signature */}
-                <div className="col-span-8 sm:col-span-9 p-3.5 flex flex-col justify-between gap-3">
-                  {/* Amount in words */}
-                  <div className="border-b border-dotted border-[#1E2447] pb-1.5">
-                    <span className="text-[10.5px] font-extrabold text-[#1E2447] uppercase tracking-wide mr-1.5">Rupees (in words):</span>
-                    <span className="text-xs sm:text-[13px] font-extrabold text-stone-950">{numberToIndianWords(netTotal)}</span>
-                  </div>
-
-                  {/* Bank + Signature */}
-                  <div className="flex flex-wrap items-end justify-between gap-4 pt-1">
-                    <div className="text-[11px] sm:text-[11.5px] text-[#1E2447] leading-relaxed">
-                      <p className="font-black uppercase text-[10px] tracking-wider border-b border-[#1E2447]/30 inline-block mb-0.5">Bank Details</p>
-                      <p className="font-bold text-stone-900">{shopProfile.bankName || 'AU Small Finance Bank, Jabalpur'}</p>
-                      <p className="font-semibold">A/c No.: <span className="font-mono font-bold text-stone-950">{shopProfile.bankAccountNo || '2302232752160154'}</span></p>
-                      <p className="font-semibold">IFSC Code: <span className="font-mono font-bold text-stone-950">{shopProfile.bankIfsc || 'AUBL0002327'}</span></p>
-                    </div>
-
-                    <div className="text-center min-w-[145px] flex flex-col items-center">
-                      <p className="text-[10px] font-extrabold text-[#1E2447] mb-1">For {shopProfile.name}</p>
-                      {shopProfile.stampImage ? (
-                        <img src={shopProfile.stampImage} alt="Signature" className="h-12 max-w-[140px] object-contain mb-0.5" />
-                      ) : (
-                        <div className="h-10" />
-                      )}
-                      <div className="w-full border-t-[1.5px] border-[#1E2447] pt-0.5 text-[10.5px] font-extrabold text-[#1E2447]">
-                        Authorised Signatory
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Full Terms & Conditions Bar (No Truncation!) */}
-              <div className="border-t border-[#1E2447]/40 bg-[#F8F9FD] px-4 py-2 flex items-center justify-between gap-4 text-[9.5px] sm:text-[10px] text-stone-700">
-                <p className="leading-snug flex-1">
-                  <strong className="text-[#1E2447]">Terms:</strong>{' '}
-                  {bill.customNote || shopProfile.defaultBillNote || '1. Goods once sold will be adjusted via Credit Note only. 2. Subject to Jabalpur Jurisdiction.'}
-                </p>
-                <span className="font-black text-[#1E2447] shrink-0">E. &amp; O.E.</span>
-              </div>
-            </div>
-          </div>
-        ) : (
-          /* ============================================================ */
-          /* TEMPLATE 2: MODERN IVORY-YELLOW BILL (100% GST-FREE)         */
-          /* ============================================================ */
-          <div className="print-sheet bg-white text-stone-900 rounded-2xl overflow-hidden shadow-2xl border-2 border-amber-400">
-            {/* Ivory-Gold Header */}
-            <div className="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-300 text-stone-950 p-5 flex flex-wrap justify-between items-start gap-4 border-b-4 border-stone-900">
-              <div className="space-y-1">
-                <h1 className="text-2xl font-black tracking-wide text-stone-950 uppercase">{shopProfile.name}</h1>
-                <p className="text-xs text-stone-800 font-bold">{shopProfile.tagline}</p>
-                <p className="text-[11px] text-stone-800 pt-0.5 max-w-md flex items-start gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-stone-900 shrink-0 mt-0.5" />
-                  <span>{shopProfile.address}</span>
-                </p>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-stone-900 font-semibold pt-0.5">
-                  <span className="inline-flex items-center gap-1"><Phone className="w-3 h-3" /> {shopProfile.phone}</span>
-                  {shopProfile.whatsapp && shopProfile.whatsapp !== shopProfile.phone && <span className="inline-flex items-center gap-1"><MessageCircle className="w-3 h-3" /> {shopProfile.whatsapp}</span>}
-                  <span className="inline-flex items-center gap-1"><Mail className="w-3 h-3" /> {shopProfile.email}</span>
-                </div>
-                {udyamNo && <p className="text-[10.5px] text-stone-900 font-mono font-bold">Udyam Regn No.: {udyamNo}</p>}
-              </div>
-
-              <div className="text-right">
-                <span className="inline-block px-3 py-1 rounded-full bg-stone-900 text-amber-300 text-[11px] font-black tracking-wider uppercase">
-                  {docHeading}
-                </span>
-                <p className="text-sm font-mono font-black text-stone-950 mt-2">{bill.id}</p>
-                <p className="text-xs text-stone-800 font-semibold mt-0.5">Date: {bill.date}</p>
-                {!isQuote && (
-                  <div className="mt-1.5 flex flex-col items-end gap-1">
-                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      bill.status === 'PAID'
-                        ? 'bg-emerald-700 text-white'
-                        : bill.status === 'PARTIAL'
-                          ? 'bg-sky-700 text-white'
-                          : 'bg-stone-900 text-amber-300'
-                    }`}>
-                      <CheckCircle2 className="w-3 h-3" /> {bill.status} ({bill.paymentMode})
-                    </span>
-                    {payDaysInfo && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-stone-800">
-                        <Clock className="w-3 h-3" /> {payDaysInfo.label}
-                      </span>
+                  <div className="space-y-1 min-w-0">
+                    <h1 className="text-2xl sm:text-[28px] font-black tracking-[0.06em] uppercase text-white leading-tight">
+                      {shopProfile.name}
+                    </h1>
+                    {shopProfile.tagline && (
+                      <p className="text-[11px] font-bold tracking-[0.14em] uppercase text-[#F5D061]">
+                        {shopProfile.tagline}
+                      </p>
                     )}
+                    <p className="text-[11px] text-slate-300 leading-snug pt-0.5 max-w-md flex items-start gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-[#E8C252] shrink-0 mt-0.5" />
+                      <span>{shopProfile.address}</span>
+                    </p>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-200 font-semibold pt-0.5">
+                      <span className="inline-flex items-center gap-1">
+                        <Phone className="w-3 h-3 text-[#E8C252]" /> {shopProfile.whatsapp || shopProfile.phone}
+                      </span>
+                      {shopProfile.email && (
+                        <span className="inline-flex items-center gap-1">
+                          <Mail className="w-3 h-3 text-[#E8C252]" /> {shopProfile.email}
+                        </span>
+                      )}
+                      {udyamNo && (
+                        <span className="text-[10px] font-mono text-[#F5D061]/90 border border-[#D4AF37]/40 px-2 py-0.5 rounded-md bg-white/5">
+                          UDYAM: {udyamNo}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                )}
+                </div>
+
+                <div className="text-right shrink-0 space-y-1.5">
+                  <div className="inline-block border border-[#D4AF37] bg-[#D4AF37]/15 px-3.5 py-1 rounded-lg">
+                    <span className="text-[11px] font-black tracking-[0.22em] uppercase text-[#F6D776]">
+                      {docHeading}
+                    </span>
+                  </div>
+                  <div className="pt-1">
+                    <p className="text-[9.5px] uppercase tracking-[0.18em] text-slate-400 font-bold">Bill Number</p>
+                    <p className="text-base sm:text-lg font-mono font-black text-white tracking-wide">{bill.id}</p>
+                  </div>
+                  <p className="text-[11px] text-slate-300 font-semibold">
+                    Date: <span className="text-white font-mono font-bold">{formatBillBookDate(bill.date)}</span>
+                  </p>
+                  {!isQuote && (
+                    <div className="pt-0.5 flex flex-col items-end gap-1">
+                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide ${
+                        bill.status === 'PAID'
+                          ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/50'
+                          : bill.status === 'PARTIAL'
+                            ? 'bg-sky-500/20 text-sky-300 border border-sky-400/50'
+                            : 'bg-amber-500/20 text-[#F6D776] border border-[#D4AF37]/60'
+                      }`}>
+                        <CheckCircle2 className="w-3 h-3" /> {bill.status} • {bill.paymentMode}
+                      </span>
+                      {payDaysInfo && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400">
+                          <Clock className="w-3 h-3 text-[#E8C252]" /> {payDaysInfo.label}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Billed To + Courier Info */}
-            <div className="p-5 bg-[#FFFDF5] border-b border-amber-200 flex flex-wrap justify-between gap-4">
-              <div className="space-y-1">
-                <p className="text-[10px] uppercase tracking-wider font-bold text-stone-500">{isQuote ? 'Quotation For (Party)' : 'Billed To (Party)'}</p>
-                <p className="text-base font-extrabold text-stone-900">{bill.customerName}</p>
-                {effectiveAddress && <p className="text-xs text-stone-700">{effectiveAddress}</p>}
-                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-stone-700">
-                  {effectivePhone && <span className="inline-flex items-center gap-1.5"><Phone className="w-3.5 h-3.5 text-sky-600" /> {effectivePhone}</span>}
-                  {effectiveWhatsapp && effectiveWhatsapp !== effectivePhone && <span className="inline-flex items-center gap-1.5"><MessageCircle className="w-3.5 h-3.5 text-emerald-600" /> {effectiveWhatsapp}</span>}
-                  {effectiveEmail && <span className="inline-flex items-center gap-1.5"><Mail className="w-3.5 h-3.5 text-amber-600" /> {effectiveEmail}</span>}
+            {/* Client & Payable Summary Deck */}
+            <div className="px-6 py-4 bg-[#FAF8F3] border-b border-[#E7DEC8] grid grid-cols-12 gap-4 items-center">
+              <div className="col-span-7 border-l-[3px] border-[#C8962E] pl-3.5 space-y-1">
+                <p className="text-[9.5px] font-black uppercase tracking-[0.2em] text-[#9A7209]">
+                  {isQuote ? 'Quotation Prepared For' : 'Billed To'}
+                </p>
+                <p className="text-base sm:text-lg font-black text-stone-950 uppercase tracking-tight leading-snug">
+                  {bill.customerName}
+                </p>
+                {effectiveAddress && (
+                  <p className="text-[11.5px] text-stone-600 font-medium leading-snug">{effectiveAddress}</p>
+                )}
+                <div className="flex flex-wrap gap-x-3.5 gap-y-0.5 text-[11px] text-stone-700 font-semibold pt-0.5">
+                  {effectivePhone && <span className="inline-flex items-center gap-1"><Phone className="w-3 h-3 text-[#B8860B]" /> {effectivePhone}</span>}
+                  {effectiveWhatsapp && effectiveWhatsapp !== effectivePhone && (
+                    <span className="inline-flex items-center gap-1"><MessageCircle className="w-3 h-3 text-emerald-700" /> {effectiveWhatsapp}</span>
+                  )}
+                  {effectiveEmail && <span className="inline-flex items-center gap-1"><Mail className="w-3 h-3 text-stone-500" /> {effectiveEmail}</span>}
                 </div>
                 {(bill.courierName || bill.lrNumber || bill.dispatchDate) && (
-                  <p className="text-[11px] text-amber-900 bg-amber-100/80 border border-amber-300 rounded-lg px-2.5 py-1 inline-flex items-center gap-1.5 mt-1 font-semibold">
-                    <Truck className="w-3.5 h-3.5 text-amber-700" />
-                    {bill.courierName || 'Dispatch'} {bill.lrNumber ? `• LR/Docket: ${bill.lrNumber}` : ''} {bill.dispatchDate ? `• ${bill.dispatchDate}` : ''}
-                  </p>
+                  <div className="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-1 rounded-md bg-white border border-[#D4AF37]/50 text-[10.5px] font-bold text-stone-800">
+                    <Truck className="w-3.5 h-3.5 text-[#B8860B]" />
+                    <span>{bill.courierName || 'Dispatch'}</span>
+                    {bill.lrNumber && <span className="text-[#9A7209] font-mono">• LR: {bill.lrNumber}</span>}
+                    {bill.dispatchDate && <span className="text-stone-500">• {bill.dispatchDate}</span>}
+                  </div>
                 )}
               </div>
-              <div className="text-right">
-                <p className="text-[10px] uppercase tracking-wider font-bold text-stone-500">{isQuote ? 'Estimated Total' : 'Total Payable'}</p>
-                <p className="text-2xl font-black text-stone-900 mt-0.5">{formatINR(netTotal)}</p>
-                {!isQuote && balanceDue > 0 && paidAmount > 0 && (
-                  <p className="text-[11px] font-bold text-amber-800 mt-0.5">Paid: {formatINR(paidAmount)} • Due: {formatINR(balanceDue)}</p>
-                )}
+
+              <div className="col-span-5 flex justify-end">
+                <div className="bg-[#0B1120] text-white rounded-xl px-4 py-3 border border-[#D4AF37]/70 min-w-[200px] text-right shadow-sm">
+                  <p className="text-[9.5px] font-extrabold uppercase tracking-[0.2em] text-[#E8C252]">
+                    {isQuote ? 'Estimated Amount' : (balanceDue > 0 && paidAmount > 0 ? 'Balance Payable' : 'Grand Total')}
+                  </p>
+                  <p className="text-2xl font-mono font-black text-white mt-0.5 tracking-tight">
+                    {formatINR(!isQuote && balanceDue > 0 && paidAmount > 0 ? balanceDue : netTotal)}
+                  </p>
+                  {!isQuote && paidAmount > 0 && balanceDue > 0 ? (
+                    <p className="text-[10px] text-slate-300 mt-1 pt-1 border-t border-white/15">
+                      Total: {formatINR(netTotal)} • Paid: <span className="text-emerald-300 font-bold">{formatINR(paidAmount)}</span>
+                    </p>
+                  ) : (
+                    <p className="text-[10px] text-slate-400 mt-0.5">
+                      {itemRows.length} Item{itemRows.length === 1 ? '' : 's'} • Verified Invoice
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Items Table */}
-            <div className="p-5">
-              <table className="w-full text-left text-xs border-collapse">
+            {/* Luxury Items Table with Subtle Watermark */}
+            <div className="relative px-6 pt-5 pb-4 bg-white">
+              {showWatermark && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+                  {shopProfile.billLogoImage ? (
+                    <img src={shopProfile.billLogoImage} alt="" className="w-48 h-48 object-contain opacity-[0.045]" />
+                  ) : (
+                    <JJRoyalCrest className="w-48 h-48" variant="light" opacity={0.045} />
+                  )}
+                </div>
+              )}
+
+              <table className="w-full border-collapse relative z-10 text-xs">
                 <thead>
-                  <tr className="bg-stone-900 text-amber-300">
-                    <th className="py-2.5 px-3 rounded-l-lg w-10">#</th>
-                    <th className="py-2.5 px-3">Item Description</th>
+                  <tr className="bg-[#0B1120] text-[#F5D061] text-[10px] font-black uppercase tracking-[0.14em]">
+                    <th className="py-2.5 px-3 text-center rounded-l-lg w-11">#</th>
+                    <th className="py-2.5 px-3 text-left">Particulars / Description</th>
                     <th className="py-2.5 px-2.5 text-center w-24">Qty</th>
                     <th className="py-2.5 px-3 text-right w-28">Rate (₹)</th>
                     <th className="py-2.5 px-3 text-right rounded-r-lg w-32">Amount (₹)</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-amber-100">
+                <tbody className="divide-y divide-stone-200/80">
                   {itemRows.map((item, idx) => (
-                    <tr key={idx} className={idx % 2 === 1 ? 'bg-[#FFFDF5]' : ''}>
-                      <td className="py-2.5 px-3 text-stone-500 font-semibold">{idx + 1}</td>
-                      <td className="py-2.5 px-3 font-bold text-stone-900">{item.name}</td>
-                      <td className="py-2.5 px-2.5 text-center font-semibold text-stone-700">{item.qty} {item.unit || ''}</td>
-                      <td className="py-2.5 px-3 text-right font-mono text-stone-700">{formatINR(item.rate)}</td>
-                      <td className="py-2.5 px-3 text-right font-mono font-extrabold text-stone-900">{formatINR(item.total)}</td>
+                    <tr key={idx} className={idx % 2 === 1 ? 'bg-[#FCFBF7]' : 'bg-white'}>
+                      <td className="py-2.5 px-3 text-center font-mono text-[11px] font-bold text-stone-400">
+                        {String(idx + 1).padStart(2, '0')}
+                      </td>
+                      <td className="py-2.5 px-3 font-bold text-stone-900">
+                        <span>{item.name}</span>
+                        {item.unit && item.unit !== 'Pcs' && (
+                          <span className="ml-1.5 text-[10px] font-semibold text-stone-500 bg-stone-100 px-1.5 py-0.5 rounded">
+                            {item.unit}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 px-2.5 text-center font-bold text-stone-800">
+                        {item.qty} <span className="text-[10px] font-normal text-stone-500">{item.unit || 'Pcs'}</span>
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono text-stone-700">{fmtPlain(item.rate)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-extrabold text-stone-950">{fmtPlain(item.total)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
 
-              {/* Summary + UPI QR + Bank Details */}
-              <div className="mt-5 pt-4 border-t-2 border-amber-200 grid grid-cols-1 sm:grid-cols-2 gap-5 items-start">
-                <div className="space-y-2.5">
-                  <div className="flex items-center gap-3.5 bg-[#FFFDF5] border-2 border-amber-300 rounded-xl p-3">
+              {/* Editorial Summary + Payment + Signature Grid */}
+              <div className="mt-6 pt-5 border-t border-[#E7DEC8] grid grid-cols-12 gap-5 items-start relative z-10">
+                <div className="col-span-7 space-y-3">
+                  <div className="bg-[#FAF8F3] border border-[#E2D5B5] rounded-xl p-3 flex items-center gap-3.5">
                     {qrSrc ? (
-                      <img src={qrSrc} alt="UPI QR Code" className="w-20 h-20 rounded-lg border border-amber-300 bg-white p-1 object-contain" />
+                      <div className="p-1 bg-white rounded-lg border-2 border-[#C8962E]/60 shrink-0 shadow-sm">
+                        <img src={qrSrc} alt="UPI QR" className="w-20 h-20 object-contain" />
+                      </div>
                     ) : (
-                      <div className="w-20 h-20 rounded-lg bg-amber-100 flex items-center justify-center text-amber-700"><QrCode className="w-9 h-9" /></div>
+                      <div className="w-20 h-20 rounded-lg bg-white border border-[#E2D5B5] flex items-center justify-center text-[#9A7209] shrink-0">
+                        <QrCode className="w-9 h-9" />
+                      </div>
                     )}
-                    <div>
-                      <p className="text-xs font-black text-stone-900 uppercase">Scan &amp; Pay via UPI</p>
-                      <p className="text-[11px] text-stone-600 mt-0.5">PhonePe / GPay / Paytm</p>
-                      {shopProfile.upiId && <p className="text-xs font-mono font-bold text-stone-950 mt-1 bg-amber-200 px-2 py-0.5 rounded inline-block">{shopProfile.upiId}</p>}
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-[10px] font-black uppercase tracking-[0.16em] text-[#9A7209]">Instant UPI Payment</p>
+                      <p className="text-xs font-extrabold text-stone-900">Scan via PhonePe / GPay / Paytm</p>
+                      {shopProfile.upiId && (
+                        <p className="text-[11px] font-mono font-bold text-[#0B1120] bg-white border border-[#D4AF37]/60 px-2 py-0.5 rounded inline-block break-all">
+                          {shopProfile.upiId}
+                        </p>
+                      )}
+                      {shopProfile.bankAccountNo && (
+                        <div className="pt-1 text-[10px] text-stone-600 leading-snug flex items-start gap-1">
+                          <Landmark className="w-3 h-3 text-[#9A7209] shrink-0 mt-0.5" />
+                          <span>
+                            <strong className="text-stone-800">{shopProfile.bankName || 'AU Small Finance Bank'}</strong><br />
+                            A/c: <span className="font-mono font-bold text-stone-900">{shopProfile.bankAccountNo}</span> • IFSC: <span className="font-mono font-bold text-stone-900">{shopProfile.bankIfsc}</span>
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
-                  <div className="bg-[#FAF3DC] rounded-xl p-2.5 text-[11px] text-stone-800 space-y-1">
-                    <div>
-                      <span className="font-bold text-stone-500 uppercase text-[9px] block">Amount in Words</span>
-                      <span className="font-bold text-stone-900">{numberToIndianWords(netTotal)}</span>
+
+                  <div className="bg-white border border-stone-200 rounded-xl px-3.5 py-2.5">
+                    <p className="text-[9px] font-black uppercase tracking-[0.18em] text-[#9A7209]">Amount in Words</p>
+                    <p className="text-xs font-extrabold text-stone-900 mt-0.5">{numberToIndianWords(netTotal)}</p>
+                  </div>
+                </div>
+
+                <div className="col-span-5 space-y-4">
+                  <div className="space-y-1.5 text-xs">
+                    <div className="flex justify-between text-stone-600 px-1">
+                      <span className="font-semibold">Subtotal</span>
+                      <span className="font-mono font-bold text-stone-900">{formatINR(subtotal)}</span>
                     </div>
-                    {shopProfile.bankAccountNo && (
-                      <p className="text-[10px] text-stone-700 pt-1 border-t border-amber-200">
-                        <strong>Bank:</strong> {shopProfile.bankName} • <strong>A/c:</strong> {shopProfile.bankAccountNo} • <strong>IFSC:</strong> {shopProfile.bankIfsc}
+                    {discount > 0 && (
+                      <div className="flex justify-between text-red-600 px-1">
+                        <span className="font-semibold">Discount</span>
+                        <span className="font-mono font-bold">-{formatINR(discount)}</span>
+                      </div>
+                    )}
+                    <div className="mt-2 bg-[#0B1120] text-white rounded-xl px-3.5 py-2.5 flex items-center justify-between border border-[#D4AF37]">
+                      <span className="text-[10.5px] font-black uppercase tracking-[0.14em] text-[#F5D061]">Grand Total</span>
+                      <span className="text-lg font-mono font-black text-white">{formatINR(netTotal)}</span>
+                    </div>
+                    {!isQuote && paidAmount > 0 && balanceDue > 0 && (
+                      <div className="pt-1.5 px-1 space-y-1 text-[11px]">
+                        <div className="flex justify-between text-emerald-700 font-bold">
+                          <span>Paid ({bill.paidMode || bill.paymentMode})</span>
+                          <span className="font-mono">{formatINR(paidAmount)}</span>
+                        </div>
+                        <div className="flex justify-between text-red-600 font-black">
+                          <span>Balance Due</span>
+                          <span className="font-mono">{formatINR(balanceDue)}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-2 text-right flex flex-col items-end">
+                    <p className="text-[9.5px] font-bold uppercase tracking-[0.14em] text-stone-500">
+                      For {shopProfile.name}
+                    </p>
+                    {shopProfile.stampImage ? (
+                      <img src={shopProfile.stampImage} alt="Stamp / Sign" className="h-14 max-w-[140px] object-contain my-1" />
+                    ) : (
+                      <div className="h-10" />
+                    )}
+                    <div className="w-40 border-t-2 border-[#0B1120] pt-1">
+                      <p className="text-[11px] font-black text-stone-900">{shopProfile.adminName || 'Authorised Signatory'}</p>
+                      <p className="text-[9.5px] font-semibold text-[#9A7209]">Authorised Signatory</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-[#FAF8F3] border-t border-[#E7DEC8] px-6 py-2.5 flex items-center justify-between gap-4 text-[10px] text-stone-600">
+              <p className="leading-snug flex-1">
+                <strong className="text-stone-900 uppercase tracking-wider text-[9.5px]">Terms:</strong>{' '}
+                {bill.customNote || shopProfile.defaultBillNote || '1. Goods once sold will be adjusted via Credit Note only. 2. Subject to Jabalpur Jurisdiction.'}
+              </p>
+              <span className="font-black text-[#0B1120] tracking-widest shrink-0">E. &amp; O.E.</span>
+            </div>
+            <div className="h-1 bg-gradient-to-r from-[#0B1120] via-[#D4AF37] to-[#0B1120]" />
+          </div>
+        ) : templateMode === 'modern' ? (
+          /* ================================================================== */
+          /* TEMPLATE 2: SWISS STUDIO MINIMALIST (ULTRA-CLEAN PRINT & PDF)      */
+          /* ================================================================== */
+          <div className="print-sheet bg-white text-stone-900 rounded-2xl overflow-hidden shadow-2xl border border-stone-200">
+            <div className="flex h-1.5">
+              <div className="w-2/3 bg-stone-950" />
+              <div className="w-1/3 bg-[#D97706]" />
+            </div>
+
+            <div className="p-6 sm:p-7 space-y-5 relative">
+              {showWatermark && (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
+                  {shopProfile.billLogoImage ? (
+                    <img src={shopProfile.billLogoImage} alt="" className="w-48 h-48 object-contain opacity-[0.04]" />
+                  ) : (
+                    <JJRoyalCrest className="w-48 h-48" variant="light" opacity={0.04} />
+                  )}
+                </div>
+              )}
+
+              <div className="relative z-10 flex items-start justify-between gap-6 pb-5 border-b-2 border-stone-950">
+                <div className="flex items-start gap-3.5 min-w-0">
+                  {shopProfile.billLogoImage ? (
+                    <img src={shopProfile.billLogoImage} alt="Logo" className="h-14 w-auto max-w-[80px] object-contain shrink-0" />
+                  ) : (
+                    <div className="w-12 h-12 rounded-xl bg-stone-950 text-[#F5D061] flex items-center justify-center font-black text-xl tracking-tight shrink-0">
+                      JJ
+                    </div>
+                  )}
+                  <div className="space-y-0.5 min-w-0">
+                    <h1 className="text-2xl font-black tracking-tight text-stone-950 uppercase leading-none">
+                      {shopProfile.name}
+                    </h1>
+                    {shopProfile.tagline && (
+                      <p className="text-[11px] font-bold text-[#B45309] tracking-wide pt-0.5">{shopProfile.tagline}</p>
+                    )}
+                    <p className="text-[11px] text-stone-600 leading-snug max-w-sm pt-0.5">{shopProfile.address}</p>
+                    <p className="text-[11px] text-stone-700 font-semibold">
+                      Ph: {shopProfile.whatsapp || shopProfile.phone}
+                      {shopProfile.email ? `  •  ${shopProfile.email}` : ''}
+                    </p>
+                    {udyamNo && <p className="text-[10px] font-mono font-bold text-stone-500">Udyam Regn: {udyamNo}</p>}
+                  </div>
+                </div>
+
+                <div className="text-right shrink-0 space-y-2">
+                  <div className="flex items-center justify-end gap-2">
+                    <span className="w-2.5 h-2.5 bg-[#D97706] inline-block" />
+                    <span className="text-xl sm:text-2xl font-black tracking-[0.14em] uppercase text-stone-950 leading-none">
+                      {docHeading}
+                    </span>
+                  </div>
+                  <div className="text-[11px] space-y-0.5 text-stone-600">
+                    <p>No.: <strong className="font-mono text-stone-950 text-xs">{bill.id}</strong></p>
+                    <p>Date: <strong className="font-mono text-stone-950">{formatBillBookDate(bill.date)}</strong></p>
+                    {!isQuote && (
+                      <p>
+                        Status:{' '}
+                        <strong className={
+                          bill.status === 'PAID'
+                            ? 'text-emerald-700'
+                            : bill.status === 'PARTIAL'
+                              ? 'text-sky-700'
+                              : 'text-[#B45309]'
+                        }>
+                          {bill.status} ({bill.paymentMode})
+                        </strong>
                       </p>
                     )}
                   </div>
                 </div>
+              </div>
 
-                <div className="space-y-1.5 text-xs">
-                  <div className="flex justify-between text-stone-600"><span>Subtotal</span><span className="font-bold font-mono text-stone-900">{formatINR(subtotal)}</span></div>
-                  {discount > 0 && (
-                    <div className="flex justify-between text-red-600"><span>Discount / Chhoot</span><span className="font-bold font-mono">-{formatINR(discount)}</span></div>
-                  )}
-                  <div className="flex justify-between items-center pt-2.5 mt-2 border-t-2 border-stone-900">
-                    <span className="text-sm font-black text-stone-900">GRAND TOTAL</span>
-                    <span className="text-xl font-black font-mono text-stone-950 bg-amber-300 px-3 py-1 rounded-lg">{formatINR(netTotal)}</span>
+              <div className="relative z-10 grid grid-cols-12 gap-4 items-end pb-4 border-b border-stone-200">
+                <div className="col-span-7 space-y-0.5">
+                  <p className="text-[9.5px] font-black uppercase tracking-[0.2em] text-stone-400">
+                    {isQuote ? 'Prepared For' : 'Billed To'}
+                  </p>
+                  <p className="text-base font-black text-stone-950 uppercase">{bill.customerName}</p>
+                  {effectiveAddress && <p className="text-xs text-stone-600">{effectiveAddress}</p>}
+                  <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-stone-700 font-semibold">
+                    {effectivePhone && <span>Ph: {effectivePhone}</span>}
+                    {effectiveEmail && <span>• {effectiveEmail}</span>}
                   </div>
+                  {(bill.courierName || bill.lrNumber) && (
+                    <p className="text-[10.5px] font-bold text-[#B45309] pt-1">
+                      Dispatch: {bill.courierName || 'Transport'} {bill.lrNumber ? `• LR: ${bill.lrNumber}` : ''} {bill.dispatchDate ? `• ${bill.dispatchDate}` : ''}
+                    </p>
+                  )}
+                </div>
+
+                <div className="col-span-5 text-right">
+                  <p className="text-[9.5px] font-black uppercase tracking-[0.2em] text-stone-400">
+                    {isQuote ? 'Estimated Total' : 'Total Payable'}
+                  </p>
+                  <p className="text-3xl font-mono font-black text-stone-950 tracking-tight leading-none mt-1">
+                    {formatINR(netTotal)}
+                  </p>
                   {!isQuote && paidAmount > 0 && balanceDue > 0 && (
-                    <div className="pt-2 space-y-1 text-[11px] border-t border-amber-200">
-                      <div className="flex justify-between text-emerald-700 font-bold"><span>Paid Now ({bill.paidMode || bill.paymentMode})</span><span>{formatINR(paidAmount)}</span></div>
-                      <div className="flex justify-between text-red-600 font-extrabold"><span>Balance Due (Khata)</span><span>{formatINR(balanceDue)}</span></div>
-                    </div>
+                    <p className="text-[10.5px] font-bold text-stone-600 mt-1">
+                      Paid <span className="text-emerald-700">{formatINR(paidAmount)}</span> • Due <span className="text-red-600">{formatINR(balanceDue)}</span>
+                    </p>
                   )}
                 </div>
               </div>
 
-              {/* Terms + Digital Stamp / Signature */}
-              <div className="mt-5 pt-4 border-t border-amber-200 flex justify-between items-end gap-4 text-[11px] text-stone-600">
-                <div className="space-y-0.5 max-w-md">
-                  <p className="font-bold text-stone-800">Notes / Terms &amp; Conditions:</p>
-                  <p className="whitespace-pre-line">{bill.customNote || shopProfile.defaultBillNote || '1. Goods once sold will be adjusted via Credit Note only. 2. Subject to Jabalpur Jurisdiction.'}</p>
+              <div className="relative z-10">
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr className="border-y-2 border-stone-950 text-[10px] font-black uppercase tracking-[0.14em] text-stone-950">
+                      <th className="py-2.5 px-2 text-left w-10">#</th>
+                      <th className="py-2.5 px-2 text-left">Item Description</th>
+                      <th className="py-2.5 px-2 text-center w-24">Qty</th>
+                      <th className="py-2.5 px-2 text-right w-28">Rate (₹)</th>
+                      <th className="py-2.5 px-2 text-right w-32">Amount (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-200">
+                    {itemRows.map((item, idx) => (
+                      <tr key={idx}>
+                        <td className="py-3 px-2 font-mono text-[11px] text-stone-400 font-bold">
+                          {String(idx + 1).padStart(2, '0')}
+                        </td>
+                        <td className="py-3 px-2 font-bold text-stone-950">{item.name}</td>
+                        <td className="py-3 px-2 text-center font-semibold text-stone-700">
+                          {item.qty} {item.unit || 'Pcs'}
+                        </td>
+                        <td className="py-3 px-2 text-right font-mono text-stone-700">{fmtPlain(item.rate)}</td>
+                        <td className="py-3 px-2 text-right font-mono font-extrabold text-stone-950">{fmtPlain(item.total)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="relative z-10 pt-4 border-t-2 border-stone-950 grid grid-cols-12 gap-6 items-start">
+                <div className="col-span-7 space-y-3">
+                  <div className="flex items-center gap-3.5">
+                    {qrSrc ? (
+                      <img src={qrSrc} alt="UPI QR" className="w-20 h-20 rounded-lg border border-stone-300 p-1 bg-white object-contain shrink-0" />
+                    ) : (
+                      <div className="w-20 h-20 rounded-lg bg-stone-100 flex items-center justify-center text-stone-600 shrink-0">
+                        <QrCode className="w-8 h-8" />
+                      </div>
+                    )}
+                    <div className="text-[11px] space-y-0.5 min-w-0">
+                      <p className="text-[9.5px] font-black uppercase tracking-[0.18em] text-[#B45309]">Scan &amp; Pay (UPI / Bank)</p>
+                      {shopProfile.upiId && <p className="font-mono font-black text-stone-950 text-xs">{shopProfile.upiId}</p>}
+                      {shopProfile.bankAccountNo && (
+                        <p className="text-[10.5px] text-stone-600 leading-snug pt-0.5">
+                          <strong>{shopProfile.bankName || 'AU Small Finance Bank'}</strong><br />
+                          A/c: <span className="font-mono text-stone-900 font-bold">{shopProfile.bankAccountNo}</span> • IFSC: <span className="font-mono text-stone-900 font-bold">{shopProfile.bankIfsc}</span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="pt-2 border-t border-stone-200 text-[11px]">
+                    <span className="text-[9px] font-black uppercase tracking-[0.18em] text-stone-400 block">Amount in Words</span>
+                    <span className="font-bold text-stone-900">{numberToIndianWords(netTotal)}</span>
+                  </div>
                 </div>
-                <div className="text-right shrink-0 flex flex-col items-end">
-                  {shopProfile.stampImage && (
-                    <img src={shopProfile.stampImage} alt="Stamp / Sign" className="h-14 max-w-[140px] object-contain mb-1" />
+
+                <div className="col-span-5 space-y-1.5 text-xs">
+                  <div className="flex justify-between text-stone-600">
+                    <span>Subtotal</span>
+                    <span className="font-mono font-bold text-stone-900">{formatINR(subtotal)}</span>
+                  </div>
+                  {discount > 0 && (
+                    <div className="flex justify-between text-red-600">
+                      <span>Discount</span>
+                      <span className="font-mono font-bold">-{formatINR(discount)}</span>
+                    </div>
                   )}
-                  <p className="font-bold text-stone-900">{shopProfile.adminName}</p>
-                  <p className="text-[10px]">Authorised Signatory • {shopProfile.name}</p>
+                  <div className="flex justify-between items-baseline pt-2.5 mt-1 border-t-2 border-stone-950">
+                    <span className="text-xs font-black uppercase tracking-[0.14em] text-stone-950">Total</span>
+                    <span className="text-xl font-mono font-black text-stone-950">{formatINR(netTotal)}</span>
+                  </div>
+                  {!isQuote && paidAmount > 0 && balanceDue > 0 && (
+                    <div className="pt-1.5 space-y-0.5 text-[11px] border-t border-stone-200">
+                      <div className="flex justify-between text-emerald-700 font-bold"><span>Paid Now</span><span className="font-mono">{formatINR(paidAmount)}</span></div>
+                      <div className="flex justify-between text-red-600 font-extrabold"><span>Balance Due</span><span className="font-mono">{formatINR(balanceDue)}</span></div>
+                    </div>
+                  )}
+
+                  <div className="pt-5 text-right flex flex-col items-end">
+                    {shopProfile.stampImage ? (
+                      <img src={shopProfile.stampImage} alt="Stamp / Sign" className="h-14 max-w-[135px] object-contain mb-1" />
+                    ) : (
+                      <div className="h-8" />
+                    )}
+                    <div className="w-36 border-t border-stone-900 pt-1">
+                      <p className="text-[11px] font-black text-stone-950">{shopProfile.adminName || shopProfile.name}</p>
+                      <p className="text-[9.5px] text-stone-500">Authorised Signatory</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="relative z-10 pt-3 border-t border-stone-200 flex items-center justify-between gap-4 text-[10px] text-stone-500">
+                <p className="leading-snug flex-1">
+                  <strong className="text-stone-800">Terms:</strong>{' '}
+                  {bill.customNote || shopProfile.defaultBillNote || '1. Goods once sold will be adjusted via Credit Note only. 2. Subject to Jabalpur Jurisdiction.'}
+                </p>
+                <span className="font-black text-stone-800 shrink-0">E. &amp; O.E.</span>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* ================================================================== */
+          /* TEMPLATE 3: ROYAL HERITAGE LETTERHEAD (UPGRADED DOUBLE-FRAME BILL) */
+          /* ================================================================== */
+          <div className="print-sheet bg-white text-[#121B3A] rounded-xl overflow-hidden shadow-2xl p-3 sm:p-4">
+            <div className="border-[2px] border-[#121B3A] p-[3px] bg-white">
+              <div className="border border-[#C8962E] flex flex-col bg-white">
+                <div className="grid grid-cols-3 items-center px-4 py-2 bg-[#FBF8F0] border-b border-[#C8962E]/50 gap-2">
+                  <div className="text-[10px] font-extrabold text-[#121B3A] leading-tight">
+                    {udyamNo ? <span>Udyam: <span className="font-mono">{udyamNo}</span></span> : <span>Original Copy</span>}
+                  </div>
+                  <div className="text-center">
+                    <span className="inline-block px-3 py-0.5 rounded-full border border-[#C8962E] bg-[#121B3A] text-[#F6D776] text-[10px] font-black tracking-[0.2em] uppercase">
+                      {docHeading}
+                    </span>
+                  </div>
+                  <div className="flex justify-end items-center gap-1.5 text-[11px] font-black text-[#121B3A]">
+                    <Phone className="w-3 h-3 text-[#B8860B]" />
+                    <span>{shopProfile.whatsapp || shopProfile.phone}</span>
+                  </div>
+                </div>
+
+                <div className="px-5 pt-4 pb-3 text-center bg-gradient-to-b from-[#FBF8F0]/60 to-white">
+                  <div className="flex items-center justify-center gap-3.5">
+                    {shopProfile.billLogoImage ? (
+                      <img src={shopProfile.billLogoImage} alt="JJ Logo" className="h-14 w-auto object-contain shrink-0" />
+                    ) : (
+                      <JJRoyalCrest className="w-12 h-12 shrink-0" variant="light" />
+                    )}
+                    <div className="text-left sm:text-center">
+                      <h1 className="text-2xl sm:text-[34px] font-black tracking-[0.06em] text-[#121B3A] leading-none uppercase">
+                        {shopProfile.name}
+                      </h1>
+                      <p className="text-[10.5px] sm:text-xs font-extrabold text-[#9A7209] tracking-[0.12em] uppercase mt-1">
+                        {shopProfile.tagline}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="mt-2.5 flex justify-center">
+                    <div className="bg-[#121B3A] text-white border border-[#C8962E] text-[10px] sm:text-[10.5px] font-semibold px-4 py-1 rounded-full tracking-wide">
+                      {shopProfile.address}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mx-4 mb-3 rounded-lg border border-[#121B3A]/25 bg-[#FAFBFD] grid grid-cols-12 divide-x divide-[#121B3A]/20 text-xs">
+                  <div className="col-span-8 p-2.5 space-y-0.5">
+                    <p className="text-[9px] font-black uppercase tracking-[0.16em] text-[#9A7209]">M/s. Party Details</p>
+                    <p className="text-sm font-black text-stone-950 uppercase tracking-wide">{bill.customerName}</p>
+                    {msLine2 && <p className="text-[11px] font-semibold text-stone-600">{msLine2}</p>}
+                  </div>
+                  <div className="col-span-4 p-2.5 space-y-1 bg-[#FBF8F0]/70">
+                    <div className="flex justify-between items-center gap-1">
+                      <span className="text-[10px] font-bold text-stone-500 uppercase">Bill No.</span>
+                      <span className="text-xs font-mono font-black text-[#B91C1C]">{bill.id}</span>
+                    </div>
+                    <div className="flex justify-between items-center gap-1">
+                      <span className="text-[10px] font-bold text-stone-500 uppercase">Date</span>
+                      <span className="text-[11px] font-mono font-bold text-stone-900">{formatBillBookDate(bill.date)}</span>
+                    </div>
+                    {!isQuote && (
+                      <div className="flex justify-between items-center gap-1">
+                        <span className="text-[10px] font-bold text-stone-500 uppercase">Status</span>
+                        <span className={`text-[10px] font-black ${bill.status === 'PAID' ? 'text-emerald-700' : 'text-[#9A7209]'}`}>
+                          {bill.status} ({bill.paymentMode})
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="relative border-t-[1.5px] border-b-[1.5px] border-[#121B3A]">
+                  {showWatermark && (
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden pt-6">
+                      {shopProfile.billLogoImage ? (
+                        <img src={shopProfile.billLogoImage} alt="" className="w-44 h-44 object-contain opacity-[0.05]" />
+                      ) : (
+                        <JJRoyalCrest className="w-44 h-44" variant="light" opacity={0.05} />
+                      )}
+                    </div>
+                  )}
+
+                  <table className="w-full border-collapse table-fixed relative z-10">
+                    <colgroup>
+                      <col style={{ width: '8%' }} />
+                      <col style={{ width: '12%' }} />
+                      <col style={{ width: '48%' }} />
+                      <col style={{ width: '15%' }} />
+                      <col style={{ width: '17%' }} />
+                    </colgroup>
+                    <thead>
+                      <tr className="bg-[#121B3A] text-[#F6D776] text-[10px] font-black uppercase tracking-[0.14em]">
+                        <th className="py-2.5 px-1 text-center border-r border-white/15">S.No</th>
+                        <th className="py-2.5 px-1.5 text-center border-r border-white/15">Qty</th>
+                        <th className="py-2.5 px-3 text-left border-r border-white/15">Particulars</th>
+                        <th className="py-2.5 px-2 text-right border-r border-white/15">Rate (₹)</th>
+                        <th className="py-2.5 px-2.5 text-right">Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {itemRows.map((item, idx) => (
+                        <tr key={idx} className={`text-xs text-stone-900 font-semibold border-b border-[#121B3A]/15 ${idx % 2 === 1 ? 'bg-[#FBF8F0]/45' : ''}`}>
+                          <td className="py-2 px-1 text-center font-mono text-[11px] text-stone-500 border-r border-[#121B3A]/20">{idx + 1}</td>
+                          <td className="py-2 px-1.5 text-center font-bold border-r border-[#121B3A]/20">{item.qty}</td>
+                          <td className="py-2 px-3 text-left font-bold text-stone-950 border-r border-[#121B3A]/20 break-words">
+                            {item.name}
+                            {item.unit && item.unit !== 'Pcs' && (
+                              <span className="text-[10px] font-normal text-stone-500 ml-1">({item.unit})</span>
+                            )}
+                          </td>
+                          <td className="py-2 px-2 text-right font-mono border-r border-[#121B3A]/20">{fmtPlain(item.rate)}</td>
+                          <td className="py-2 px-2.5 text-right font-mono font-extrabold text-stone-950">{fmtPlain(item.total)}</td>
+                        </tr>
+                      ))}
+
+                      {Array.from({ length: fillerCount }).map((_, idx) => (
+                        <tr key={`empty-${idx}`} className="h-[22px]">
+                          <td className="border-r border-[#121B3A]/15">&nbsp;</td>
+                          <td className="border-r border-[#121B3A]/15">&nbsp;</td>
+                          <td className="border-r border-[#121B3A]/15">&nbsp;</td>
+                          <td className="border-r border-[#121B3A]/15">&nbsp;</td>
+                          <td>&nbsp;</td>
+                        </tr>
+                      ))}
+
+                      {discount > 0 && (
+                        <>
+                          <tr className="border-t border-[#121B3A]/30 text-xs font-bold bg-[#FBF8F0]/60">
+                            <td colSpan={3} className="py-1.5 px-3 border-r border-[#121B3A]/20" />
+                            <td className="py-1.5 px-2 text-right text-[#121B3A] border-r border-[#121B3A]/20">Subtotal</td>
+                            <td className="py-1.5 px-2.5 text-right font-mono">{fmtPlain(subtotal)}</td>
+                          </tr>
+                          <tr className="border-t border-[#121B3A]/15 text-xs font-bold bg-[#FBF8F0]/60 text-red-700">
+                            <td colSpan={3} className="py-1.5 px-3 border-r border-[#121B3A]/20" />
+                            <td className="py-1.5 px-2 text-right border-r border-[#121B3A]/20">Discount</td>
+                            <td className="py-1.5 px-2.5 text-right font-mono">-{fmtPlain(discount)}</td>
+                          </tr>
+                        </>
+                      )}
+
+                      <tr className="border-t-[1.5px] border-[#121B3A] bg-[#121B3A] text-white">
+                        <td colSpan={3} className="py-2.5 px-3 border-r border-white/15 text-[11px] font-semibold text-slate-200">
+                          {!isQuote && (
+                            paidAmount > 0 && balanceDue > 0
+                              ? <span>Paid: <strong className="text-emerald-300">{formatINR(paidAmount)}</strong> &nbsp;•&nbsp; Balance Due: <strong className="text-[#F6D776]">{formatINR(balanceDue)}</strong></span>
+                              : <span>Mode: <strong className="text-white">{bill.paymentMode}</strong> &nbsp;•&nbsp; Status: <strong className="text-[#F6D776]">{bill.status}</strong></span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-2 text-center text-xs font-black uppercase tracking-wider text-[#F6D776] border-r border-white/15">
+                          Total ₹
+                        </td>
+                        <td className="py-2.5 px-2.5 text-right text-base font-black text-white font-mono">
+                          {fmtPlain(netTotal)}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="grid grid-cols-12 items-stretch">
+                  <div className="col-span-4 sm:col-span-3 border-r border-[#C8962E]/60 p-3 flex flex-col items-center justify-center text-center bg-[#FBF8F0]/50">
+                    {qrSrc ? (
+                      <img src={qrSrc} alt="Scan QR" className="w-24 h-24 object-contain border border-[#C8962E]/60 rounded-md p-0.5 bg-white" />
+                    ) : (
+                      <div className="w-24 h-24 bg-slate-100 flex items-center justify-center text-[#121B3A] rounded-md">
+                        <QrCode className="w-11 h-11" />
+                      </div>
+                    )}
+                    <p className="text-[9.5px] font-black text-[#121B3A] mt-1.5 uppercase tracking-wider">Scan To Pay (UPI)</p>
+                    {shopProfile.upiId && <p className="text-[8.5px] font-mono font-bold text-stone-600 mt-0.5 break-all">{shopProfile.upiId}</p>}
+                  </div>
+
+                  <div className="col-span-8 sm:col-span-9 p-3.5 flex flex-col justify-between gap-3">
+                    <div className="border-b border-[#C8962E]/50 pb-1.5">
+                      <span className="text-[10px] font-black text-[#9A7209] uppercase tracking-wider mr-1.5">Rupees (in words):</span>
+                      <span className="text-xs font-extrabold text-stone-950">{numberToIndianWords(netTotal)}</span>
+                    </div>
+
+                    <div className="flex flex-wrap items-end justify-between gap-4 pt-1">
+                      <div className="text-[11px] text-[#121B3A] leading-relaxed">
+                        <p className="font-black uppercase text-[9.5px] tracking-widest text-[#9A7209] mb-0.5">Bank Details</p>
+                        <p className="font-bold text-stone-900">{shopProfile.bankName || 'AU Small Finance Bank, Jabalpur'}</p>
+                        <p className="font-semibold">A/c No.: <span className="font-mono font-bold text-stone-950">{shopProfile.bankAccountNo || '2302232752160154'}</span></p>
+                        <p className="font-semibold">IFSC: <span className="font-mono font-bold text-stone-950">{shopProfile.bankIfsc || 'AUBL0002327'}</span></p>
+                      </div>
+
+                      <div className="text-center min-w-[145px] flex flex-col items-center">
+                        <p className="text-[10px] font-extrabold text-[#121B3A] mb-1">For {shopProfile.name}</p>
+                        {shopProfile.stampImage ? (
+                          <img src={shopProfile.stampImage} alt="Signature" className="h-12 max-w-[140px] object-contain mb-0.5" />
+                        ) : (
+                          <div className="h-10" />
+                        )}
+                        <div className="w-full border-t-[1.5px] border-[#121B3A] pt-0.5 text-[10px] font-black text-[#121B3A]">
+                          Authorised Signatory
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-[#C8962E]/60 bg-[#FBF8F0] px-4 py-2 flex items-center justify-between gap-4 text-[9.5px] text-stone-700">
+                  <p className="leading-snug flex-1">
+                    <strong className="text-[#121B3A]">Terms:</strong>{' '}
+                    {bill.customNote || shopProfile.defaultBillNote || '1. Goods once sold will be adjusted via Credit Note only. 2. Subject to Jabalpur Jurisdiction.'}
+                  </p>
+                  <span className="font-black text-[#121B3A] shrink-0">E. &amp; O.E.</span>
                 </div>
               </div>
             </div>

@@ -85,41 +85,44 @@ export default function PublicShareViewer({ shareToken }) {
   return (
     <div className="min-h-screen bg-[#FFFDF5] text-stone-900 py-4 px-3 sm:py-8">
       <div className="max-w-xl mx-auto space-y-4">
-        {/* Shop Brand Header */}
-        <div className="bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-300 border-2 border-stone-900 rounded-2xl p-4 sm:p-5 shadow-md text-stone-950">
-          <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1">
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-stone-950 text-amber-300 text-[10px] font-black uppercase tracking-wider">
-                {data.type === 'bill' && <><FileText className="w-3 h-3" /> Digital Bill</>}
-                {data.type === 'khata' && <><BookOpen className="w-3 h-3" /> Live Khata Statement</>}
-                {data.type === 'job' && <><Briefcase className="w-3 h-3" /> Live Job Tracker</>}
-              </span>
-              <h1 className="text-xl sm:text-2xl font-black uppercase tracking-wide">{shopName}</h1>
-              {shop.tagline && <p className="text-xs font-bold text-stone-800">{shop.tagline}</p>}
-              {shop.address && (
-                <p className="text-[11px] text-stone-800 flex items-start gap-1">
-                  <MapPin className="w-3.5 h-3.5 shrink-0 mt-0.5" /> <span>{shop.address}</span>
-                </p>
-              )}
-              {shop.phone && (
-                <p className="text-xs font-extrabold flex items-center gap-1">
-                  <Phone className="w-3.5 h-3.5" /> {shop.phone}
-                </p>
-              )}
+        {/* Royal Obsidian & Gold Shop Brand Header */}
+        <div className="bg-[#0B1120] border border-[#D4AF37] rounded-2xl overflow-hidden shadow-xl text-white">
+          <div className="h-1.5 bg-gradient-to-r from-[#9E7512] via-[#F6D776] to-[#B8860B]" />
+          <div className="p-4 sm:p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-[#D4AF37]/15 border border-[#D4AF37]/60 text-[#F6D776] text-[10px] font-black uppercase tracking-[0.16em]">
+                  {data.type === 'bill' && <><FileText className="w-3 h-3" /> Digital Bill</>}
+                  {data.type === 'khata' && <><BookOpen className="w-3 h-3" /> Live Khata Statement</>}
+                  {data.type === 'job' && <><Briefcase className="w-3 h-3" /> Live Job Tracker</>}
+                </span>
+                <h1 className="text-xl sm:text-2xl font-black uppercase tracking-[0.06em] text-white">{shopName}</h1>
+                {shop.tagline && <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#F5D061]">{shop.tagline}</p>}
+                {shop.address && (
+                  <p className="text-[11px] text-slate-300 flex items-start gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-[#E8C252] shrink-0 mt-0.5" /> <span>{shop.address}</span>
+                  </p>
+                )}
+                {shop.phone && (
+                  <p className="text-xs font-bold text-slate-100 flex items-center gap-1">
+                    <Phone className="w-3.5 h-3.5 text-[#E8C252]" /> {shop.phone}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="no-print px-3 py-1.5 rounded-xl bg-[#D4AF37] text-stone-950 font-black text-xs flex items-center gap-1 shrink-0 shadow"
+              >
+                <Printer className="w-3.5 h-3.5" /> Print
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="no-print px-3 py-1.5 rounded-xl bg-stone-950 text-amber-300 font-extrabold text-xs flex items-center gap-1 shrink-0"
-            >
-              <Printer className="w-3.5 h-3.5" /> Print
-            </button>
+            {data.updatedLabel && (
+              <p className="text-[10px] font-semibold text-slate-400 mt-3 pt-2 border-t border-white/10 flex items-center gap-1">
+                <Clock className="w-3 h-3 text-[#E8C252]" /> Last Updated: {data.updatedLabel}
+              </p>
+            )}
           </div>
-          {data.updatedLabel && (
-            <p className="text-[10px] font-bold text-stone-800 mt-2 pt-2 border-t border-stone-900/20 flex items-center gap-1">
-              <Clock className="w-3 h-3" /> Last Updated: {data.updatedLabel}
-            </p>
-          )}
         </div>
 
         {/* TYPE 1: DIGITAL BILL VIEW */}
